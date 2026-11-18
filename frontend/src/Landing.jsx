@@ -9,7 +9,7 @@ function Landing({ onLogin, onSignup, error }) {
   return (
     <div className="landing">
       <header className="nav">
-        <span className="brand">Campus Marketplace</span>
+        <span className="brand">SLU Marketplace</span>
         <div className="nav-buttons">
           <button className="button-ghost" onClick={onLogin}>Log in</button>
           <button className="button-yellow" onClick={onSignup}>Sign up</button>
@@ -18,14 +18,14 @@ function Landing({ onLogin, onSignup, error }) {
 
       <section className="hero">
         <div className="hero-text">
-          <h1>Buy and sell with students on your campus.</h1>
+          <h1>Buy and sell with students at SLU.</h1>
           <p>
             Find used textbooks, dorm furniture and gear from people nearby,
             or list the things you no longer need in a few minutes.
           </p>
           <div className="hero-buttons">
             <button className="button-yellow button-large" onClick={onSignup}>
-              Create a free account
+              Sign up with your SLU email
             </button>
             <button className="button-ghost button-large" onClick={onLogin}>
               I already have an account
@@ -52,12 +52,12 @@ function Landing({ onLogin, onSignup, error }) {
           <div className="step">
             <span className="step-number">1</span>
             <h3>Sign up</h3>
-            <p>Create an account and choose whether you want to buy or sell.</p>
+            <p>Create an account with your @slu.edu email. Only SLU students and staff can join.</p>
           </div>
           <div className="step">
             <span className="step-number">2</span>
             <h3>List or search</h3>
-            <p>Sellers post items with a price and stock. Buyers search by keyword, category and price.</p>
+            <p>Post something you want to sell, or search what others have listed by keyword, category and price.</p>
           </div>
           <div className="step">
             <span className="step-number">3</span>
@@ -67,10 +67,6 @@ function Landing({ onLogin, onSignup, error }) {
         </div>
       </section>
 
-      <footer className="footer">
-        <span>Campus Marketplace</span>
-        <span>A student project for CSCI 5360 Web Technologies, Saint Louis University</span>
-      </footer>
     </div>
   );
 }

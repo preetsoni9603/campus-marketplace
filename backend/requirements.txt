@@ -3,5 +3,7 @@ uvicorn[standard]
 psycopg2-binary
 python-dotenv
 PyJWT[crypto]
+python-multipart
 pytest
 httpx
+a2wsgi

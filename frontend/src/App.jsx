@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useAuth0 } from "@auth0/auth0-react";
 import { callApi } from "./api";
 import Landing from "./Landing";
-import RoleChooser from "./RoleChooser";
 import Dashboard from "./Dashboard";
 
 function App() {
@@ -27,16 +26,6 @@ function App() {
     }
   }
 
-  async function chooseRole(role) {
-    try {
-      const token = await getAccessTokenSilently();
-      const data = await callApi("/me/role", token, "POST", { role: role, email: user.email });
-      setProfile(data);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   function handleLogin() {
     loginWithRedirect();
   }
@@ -46,7 +35,7 @@ function App() {
   }
 
   function handleLogout() {
-    logout({ logoutParams: { returnTo: window.location.origin } });
+    logout({ logoutParams: { returnTo: window.location.origin + import.meta.env.BASE_URL } });
   }
 
   if (isLoading) {
@@ -69,11 +58,7 @@ function App() {
     );
   }
 
-  if (!profile.role) {
-    return <RoleChooser onChoose={chooseRole} error={error} />;
-  }
-
-  return <Dashboard email={user.email} role={profile.role} onLogout={handleLogout} />;
+  return <Dashboard email={profile.email} onLogout={handleLogout} getToken={getAccessTokenSilently} />;
 }
 
 export default App;
