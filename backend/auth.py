@@ -9,6 +9,7 @@ load_dotenv()
 
 AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN")
 AUTH0_AUDIENCE = os.getenv("AUTH0_AUDIENCE")
+EMAIL_CLAIM = "https://marketplace-api/email"
 
 jwks_client = jwt.PyJWKClient(f"https://{AUTH0_DOMAIN}/.well-known/jwks.json")
 bearer = HTTPBearer(auto_error=False)
@@ -35,8 +36,21 @@ def verify_token(credentials=Depends(bearer)):
     return payload
 
 
+def is_slu_email(email):
+    if email is None:
+        return False
+    return email.lower().endswith("@slu.edu")
+
+
 def get_current_user(payload=Depends(verify_token)):
     auth0_id = payload["sub"]
+    email = payload.get(EMAIL_CLAIM)
+
+    if email is None:
+        raise HTTPException(status_code=403, detail="Your login did not include an email. Please log out and log in again.")
+
+    if not is_slu_email(email):
+        raise HTTPException(status_code=403, detail=f"Only @slu.edu accounts can use SLU Marketplace. You are signed in as {email}.")
 
     conn = get_connection()
     cur = conn.cursor()
@@ -46,8 +60,8 @@ def get_current_user(payload=Depends(verify_token)):
 
     if user is None:
         cur.execute(
-            "INSERT INTO users (auth0_id) VALUES (%s) RETURNING *",
-            (auth0_id,),
+            "INSERT INTO users (auth0_id, email) VALUES (%s, %s) RETURNING *",
+            (auth0_id, email.lower()),
         )
         user = cur.fetchone()
         conn.commit()
@@ -55,12 +69,3 @@ def get_current_user(payload=Depends(verify_token)):
     cur.close()
     conn.close()
     return user
-
-
-def require_role(role):
-    def check_role(user=Depends(get_current_user)):
-        if user["role"] != role:
-            raise HTTPException(status_code=403, detail=f"Only {role}s can do this")
-        return user
-
-    return check_role

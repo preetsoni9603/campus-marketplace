@@ -1,11 +1,10 @@
 from fastapi.testclient import TestClient
 from main import app
-from auth import get_current_user
+from auth import get_current_user, verify_token, is_slu_email, EMAIL_CLAIM
 
 client = TestClient(app)
 
-fake_buyer = {"user_id": 1, "auth0_id": "test|buyer", "email": "buyer@test.com", "role": "buyer"}
-fake_seller = {"user_id": 2, "auth0_id": "test|seller", "email": "seller@test.com", "role": "seller"}
+fake_user = {"user_id": 1, "auth0_id": "test|student", "email": "student@slu.edu"}
 
 
 def test_health_works():
@@ -24,29 +23,32 @@ def test_fake_token_returns_401():
     assert response.status_code == 401
 
 
-def test_buyer_cannot_use_seller_route():
-    app.dependency_overrides[get_current_user] = lambda: fake_buyer
-    response = client.get("/seller/test")
-    app.dependency_overrides.clear()
-    assert response.status_code == 403
-
-
-def test_seller_can_use_seller_route():
-    app.dependency_overrides[get_current_user] = lambda: fake_seller
-    response = client.get("/seller/test")
+def test_logged_in_student_can_see_profile():
+    app.dependency_overrides[get_current_user] = lambda: fake_user
+    response = client.get("/me")
     app.dependency_overrides.clear()
     assert response.status_code == 200
+    assert response.json()["email"] == "student@slu.edu"
 
 
-def test_seller_cannot_use_buyer_route():
-    app.dependency_overrides[get_current_user] = lambda: fake_seller
-    response = client.get("/buyer/test")
+def test_gmail_account_is_blocked():
+    app.dependency_overrides[verify_token] = lambda: {"sub": "test|outsider", EMAIL_CLAIM: "someone@gmail.com"}
+    response = client.get("/me")
     app.dependency_overrides.clear()
     assert response.status_code == 403
 
 
-def test_invalid_role_returns_422():
-    app.dependency_overrides[get_current_user] = lambda: {**fake_buyer, "role": None}
-    response = client.post("/me/role", json={"role": "admin"})
+def test_token_without_email_is_blocked():
+    app.dependency_overrides[verify_token] = lambda: {"sub": "test|no-email"}
+    response = client.get("/me")
     app.dependency_overrides.clear()
-    assert response.status_code == 422
+    assert response.status_code == 403
+
+
+def test_slu_email_check():
+    assert is_slu_email("student@slu.edu")
+    assert is_slu_email("Student@SLU.EDU")
+    assert not is_slu_email("student@gmail.com")
+    assert not is_slu_email("student@notslu.edu")
+    assert not is_slu_email("student@slu.edu.fake.com")
+    assert not is_slu_email(None)
