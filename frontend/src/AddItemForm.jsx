@@ -4,12 +4,14 @@ import { CATEGORIES, CONDITIONS } from "./options";
 
 const MAX_PHOTOS = 10;
 
-function AddItemForm({ getToken, onAdded, onCancel }) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("");
-  const [price, setPrice] = useState("");
-  const [condition, setCondition] = useState("");
+function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
+  const editing = Boolean(existing);
+  const [name, setName] = useState(existing ? existing.name : "");
+  const [description, setDescription] = useState(existing ? existing.description : "");
+  const [category, setCategory] = useState(existing ? existing.category : isBookstore ? "Books" : "");
+  const [price, setPrice] = useState(existing ? String(Number(existing.price)) : "");
+  const [condition, setCondition] = useState(existing ? existing.condition : isBookstore ? "New" : "");
+  const [stock, setStock] = useState(existing ? String(existing.stock_quantity) : "1");
   const [photos, setPhotos] = useState([]);
   const [video, setVideo] = useState(null);
   const [error, setError] = useState("");
@@ -48,6 +50,26 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
     event.preventDefault();
     setError("");
 
+    if (editing) {
+      setSaving(true);
+      try {
+        const token = await getToken();
+        await callApi(`/products/${existing.product_id}`, token, "PUT", {
+          name: name,
+          description: description,
+          category: category,
+          price: Number(price),
+          condition: condition,
+          stock_quantity: Number(stock),
+        });
+        onAdded();
+      } catch (err) {
+        setError(err.message);
+        setSaving(false);
+      }
+      return;
+    }
+
     if (photos.length === 0) {
       setError("Please add at least one photo.");
       return;
@@ -59,6 +81,7 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
     form.append("category", category);
     form.append("price", price);
     form.append("condition", condition);
+    form.append("stock_quantity", stock);
     photos.forEach((p) => form.append("photos", p.file));
     if (video) {
       form.append("video", video.file);
@@ -78,10 +101,13 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
   return (
     <form className="item-form" onSubmit={handleSubmit}>
       <div className="form-top">
-        <button type="button" className="back-link" onClick={onCancel}>← Back to your listings</button>
-        <h2>Add item</h2>
+        <button type="button" className="back-link" onClick={onCancel}>← Back</button>
+        <h2>{editing ? "Edit item" : "Add item"}</h2>
+        {editing && <p className="form-hint">Photos and video stay the same. You can change the details and quantity.</p>}
       </div>
 
+      {!editing && (
+        <>
       <section className="form-section">
         <div className="form-section-title">
           <h3>Photos</h3>
@@ -126,6 +152,9 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
         )}
       </section>
 
+        </>
+      )}
+
       <section className="form-section">
         <h3>Details</h3>
         <label>
@@ -153,6 +182,11 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
             Price ($)
             <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} min="0" step="0.01" placeholder="25.00" required />
           </label>
+
+          <label>
+            Quantity available
+            <input type="number" value={stock} onChange={(e) => setStock(e.target.value)} min={editing ? "0" : "1"} max="1000" step="1" required />
+          </label>
         </div>
 
         <fieldset>
@@ -172,7 +206,7 @@ function AddItemForm({ getToken, onAdded, onCancel }) {
 
       <div className="form-buttons">
         <button type="submit" className="button-yellow" disabled={saving}>
-          {saving ? "Posting..." : "Post item"}
+          {saving ? "Saving..." : editing ? "Save changes" : "Post item"}
         </button>
         <button type="button" className="button-plain" onClick={onCancel}>Cancel</button>
       </div>

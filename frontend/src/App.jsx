@@ -58,7 +58,7 @@ function App() {
     );
   }
 
-  return <Dashboard email={profile.email} onLogout={handleLogout} getToken={getAccessTokenSilently} />;
+  return <Dashboard email={profile.email} accountType={profile.account_type} onLogout={handleLogout} getToken={getAccessTokenSilently} />;
 }
 
 export default App;
