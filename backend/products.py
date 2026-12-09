@@ -242,7 +242,9 @@ def list_my_products(user=Depends(get_current_user)):
             (SELECT COUNT(*) FROM conversations
              WHERE conversations.product_id = products.product_id) AS chat_count,
             (SELECT COALESCE(SUM(quantity), 0) FROM order_items
-             WHERE order_items.product_id = products.product_id) AS sold_count
+             WHERE order_items.product_id = products.product_id)
+            + (SELECT COALESCE(SUM(quantity), 0) FROM sale_records
+             WHERE sale_records.product_id = products.product_id) AS sold_count
         FROM products
         WHERE seller_id = %s AND status IN ('active', 'sold')
         ORDER BY status, sold_at DESC NULLS LAST, created_at DESC
@@ -372,29 +374,75 @@ def find_my_product(cur, product_id, user_id, status):
     return product
 
 
+class SoldRequest(BaseModel):
+    quantity: int = 1
+    sold_to: str
+
+
+class RelistRequest(BaseModel):
+    quantity: int = 1
+
+
 @router.post("/products/{product_id}/sold")
-def mark_as_sold(product_id: int, user=Depends(get_current_user)):
+def mark_as_sold(product_id: int, request: SoldRequest, user=Depends(get_current_user)):
+    sold_to = request.sold_to.strip()
+    if not sold_to:
+        raise HTTPException(status_code=422, detail="Please enter who you sold it to")
+    if len(sold_to) > 100:
+        raise HTTPException(status_code=422, detail="Buyer name must be 100 characters or less")
+    if request.quantity < 1:
+        raise HTTPException(status_code=422, detail="Quantity sold must be at least 1")
+
     conn = get_connection()
     cur = conn.cursor()
 
     try:
-        find_my_product(cur, product_id, user["user_id"], "active")
+        product = find_my_product(cur, product_id, user["user_id"], "active")
         cur.execute(
-            "UPDATE products SET status = 'sold', sold_at = NOW() WHERE product_id = %s RETURNING *",
-            (product_id,),
+            """
+            UPDATE products
+            SET stock_quantity = stock_quantity - %(q)s,
+                status = CASE WHEN stock_quantity = %(q)s THEN 'sold' ELSE status END,
+                sold_at = CASE WHEN stock_quantity = %(q)s THEN NOW() ELSE sold_at END
+            WHERE product_id = %(id)s AND status = 'active' AND stock_quantity >= %(q)s
+            RETURNING *
+            """,
+            {"q": request.quantity, "id": product_id},
         )
-        product = cur.fetchone()
-        cur.execute("DELETE FROM cart_items WHERE product_id = %s", (product_id,))
+        updated = cur.fetchone()
+
+        if updated is None:
+            raise HTTPException(status_code=409, detail=f"Only {product['stock_quantity']} left to sell")
+
+        cur.execute(
+            """
+            INSERT INTO sale_records (product_id, seller_id, sold_to, quantity, unit_price)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING *
+            """,
+            (product_id, user["user_id"], sold_to, request.quantity, updated["price"]),
+        )
+        record = cur.fetchone()
+
+        if updated["status"] == "sold":
+            cur.execute("DELETE FROM cart_items WHERE product_id = %s", (product_id,))
+
         conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         cur.close()
         conn.close()
 
-    return product
+    return {"product": updated, "sale": record}
 
 
 @router.post("/products/{product_id}/relist")
-def relist_product(product_id: int, user=Depends(get_current_user)):
+def relist_product(product_id: int, request: RelistRequest, user=Depends(get_current_user)):
+    if request.quantity < 1 or request.quantity > MAX_STOCK:
+        raise HTTPException(status_code=422, detail=f"Quantity must be between 1 and {MAX_STOCK}")
+
     conn = get_connection()
     cur = conn.cursor()
 
@@ -403,11 +451,11 @@ def relist_product(product_id: int, user=Depends(get_current_user)):
         cur.execute(
             """
             UPDATE products
-            SET status = 'active', sold_at = NULL, stock_quantity = GREATEST(stock_quantity, 1)
+            SET status = 'active', sold_at = NULL, stock_quantity = %s
             WHERE product_id = %s
             RETURNING *
             """,
-            (product_id,),
+            (request.quantity, product_id),
         )
         product = cur.fetchone()
         conn.commit()

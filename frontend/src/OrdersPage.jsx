@@ -33,7 +33,10 @@ function OrdersPage({ getToken, onOpen, justPlaced }) {
 
       {justPlaced && (
         <p className="success-box">
-          Order #{justPlaced.order_id} is placed. Message the seller from the item page to arrange pickup.
+          {justPlaced.payment
+            ? `Payment approved. Order #${justPlaced.order_id} is paid (${justPlaced.payment.card_brand} ending ${justPlaced.payment.card_last4}, ref ${justPlaced.payment.reference}).`
+            : `Order #${justPlaced.order_id} is placed. You'll pay the seller at pickup.`}{" "}
+          Message the seller from Messages or the item page to arrange pickup.
         </p>
       )}
       {error && <p className="error-box">{error}</p>}
@@ -51,7 +54,9 @@ function OrdersPage({ getToken, onOpen, justPlaced }) {
             <div className="order-card-top">
               <strong>Order #{order.order_id}</strong>
               <span>{timeAgo(order.created_at)}</span>
-              <span className="status-pill status-reviewed">{order.status}</span>
+              <span className={order.status === "Paid" ? "status-pill status-paid" : "status-pill status-reviewed"}>
+                {order.status}
+              </span>
               <strong className="order-total">{formatPrice(order.total_amount)}</strong>
             </div>
             <div className="order-list">
@@ -69,6 +74,11 @@ function OrdersPage({ getToken, onOpen, justPlaced }) {
                 </div>
               ))}
             </div>
+            <p className="order-payment">
+              {order.card_last4
+                ? `Paid with ${order.card_brand} ending ${order.card_last4} · Ref ${order.reference}`
+                : "Pay the seller at pickup"}
+            </p>
             {order.pickup_note && <p className="order-note">Your note: {order.pickup_note}</p>}
           </div>
         ))}

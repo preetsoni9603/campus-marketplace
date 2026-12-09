@@ -92,7 +92,10 @@ function Dashboard({ email, accountType, onLogout, getToken }) {
   return (
     <div className="dashboard">
       <header className="nav nav-light">
-        <span className="brand">SLU Marketplace</span>
+        <button className="brand brand-button" onClick={() => changeTab("buy")}>
+          <span className="brand-mark" aria-hidden="true">S</span>
+          SLU Marketplace
+        </button>
         <div className="nav-buttons">
           <button className={tab === "messages" ? "nav-link active" : "nav-link"} onClick={() => changeTab("messages")}>
             Messages{unread > 0 && <span className="cart-count">{unread}</span>}
@@ -168,6 +171,11 @@ function Dashboard({ email, accountType, onLogout, getToken }) {
           />
         )}
       </main>
+
+      <footer className="site-footer">
+        <span>SLU Marketplace · Buy and sell with the Saint Louis University community</span>
+        <button className="inline-link" onClick={() => changeTab("report")}>Report an issue</button>
+      </footer>
     </div>
   );
 }

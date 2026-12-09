@@ -76,69 +76,71 @@ function BuyTab({ getToken, onOpen, onReport, myEmail }) {
 
   return (
     <div>
-      <form className="search-bar" onSubmit={handleSearch} role="search">
-        <input
-          type="search"
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Search textbooks, furniture, electronics..."
-          aria-label="Search listings"
-        />
-        <button type="submit" className="button-dark">Search</button>
-      </form>
-
-      <div className="filter-row">
-        <select value={filters.seller} onChange={(e) => changeFilter("seller", e.target.value)} aria-label="Seller">
-          <option value="">All sellers</option>
-          <option value="students">Students</option>
-          <option value="bookstore">SLU Bookstore</option>
-        </select>
-
-        <select value={filters.category} onChange={(e) => changeFilter("category", e.target.value)} aria-label="Type">
-          <option value="">All types</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-
-        <select value={filters.condition} onChange={(e) => changeFilter("condition", e.target.value)} aria-label="Condition">
-          <option value="">Any condition</option>
-          {CONDITIONS.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-
-        <div className="price-range">
+      <div className="search-panel">
+        <form className="search-bar" onSubmit={handleSearch} role="search">
           <input
-            type="number"
-            min="0"
-            value={filters.minPrice}
-            onChange={(e) => changeFilter("minPrice", e.target.value)}
-            placeholder="Min $"
-            aria-label="Minimum price"
+            type="search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Search textbooks, furniture, electronics..."
+            aria-label="Search listings"
           />
-          <span>to</span>
-          <input
-            type="number"
-            min="0"
-            value={filters.maxPrice}
-            onChange={(e) => changeFilter("maxPrice", e.target.value)}
-            placeholder="Max $"
-            aria-label="Maximum price"
-          />
+          <button type="submit" className="button-dark">Search</button>
+        </form>
+
+        <div className="filter-row">
+          <select value={filters.seller} onChange={(e) => changeFilter("seller", e.target.value)} aria-label="Seller">
+            <option value="">All sellers</option>
+            <option value="students">Students</option>
+            <option value="bookstore">SLU Bookstore</option>
+          </select>
+
+          <select value={filters.category} onChange={(e) => changeFilter("category", e.target.value)} aria-label="Type">
+            <option value="">All types</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <select value={filters.condition} onChange={(e) => changeFilter("condition", e.target.value)} aria-label="Condition">
+            <option value="">Any condition</option>
+            {CONDITIONS.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <div className="price-range">
+            <input
+              type="number"
+              min="0"
+              value={filters.minPrice}
+              onChange={(e) => changeFilter("minPrice", e.target.value)}
+              placeholder="Min $"
+              aria-label="Minimum price"
+            />
+            <span>to</span>
+            <input
+              type="number"
+              min="0"
+              value={filters.maxPrice}
+              onChange={(e) => changeFilter("maxPrice", e.target.value)}
+              placeholder="Max $"
+              aria-label="Maximum price"
+            />
+          </div>
+
+          <select value={filters.sort} onChange={(e) => changeFilter("sort", e.target.value)} aria-label="Sort by">
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+
+          {hasFilters && (
+            <button type="button" className="button-plain clear-button" onClick={clearAll}>
+              Clear all
+            </button>
+          )}
         </div>
-
-        <select value={filters.sort} onChange={(e) => changeFilter("sort", e.target.value)} aria-label="Sort by">
-          {SORTS.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
-        </select>
-
-        {hasFilters && (
-          <button type="button" className="button-plain clear-button" onClick={clearAll}>
-            Clear all
-          </button>
-        )}
       </div>
 
       <div className="section-header">

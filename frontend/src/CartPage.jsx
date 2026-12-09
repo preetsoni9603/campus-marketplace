@@ -2,11 +2,32 @@ import { useEffect, useState } from "react";
 import { callApi } from "./api";
 import { mediaUrl, formatPrice, sellerName } from "./helpers";
 
+const TEST_CARDS = [
+  { number: "4242 4242 4242 4242", result: "Approved (Visa)" },
+  { number: "5555 5555 5555 4444", result: "Approved (Mastercard)" },
+  { number: "4000 0000 0000 0002", result: "Declined" },
+  { number: "4000 0000 0000 9995", result: "Insufficient funds" },
+];
+
+const EMPTY_CARD = { name_on_card: "", number: "", expiry: "", cvc: "" };
+
+function formatCardNumber(text) {
+  const digits = text.replace(/\D/g, "").slice(0, 19);
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
+function formatExpiry(text) {
+  const digits = text.replace(/\D/g, "").slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+}
+
 function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
   const [cart, setCart] = useState(null);
   const [pickupNote, setPickupNote] = useState("");
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("card");
+  const [card, setCard] = useState(EMPTY_CARD);
 
   useEffect(() => {
     loadCart();
@@ -42,12 +63,21 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
     onCartChange();
   }
 
-  async function placeOrder() {
+  function changeCard(field, value) {
+    setCard({ ...card, [field]: value });
+  }
+
+  async function placeOrder(event) {
+    event.preventDefault();
     setError("");
     setPlacing(true);
     try {
       const token = await getToken();
-      const order = await callApi("/checkout", token, "POST", { pickup_note: pickupNote });
+      const body = { pickup_note: pickupNote, payment_method: paymentMethod };
+      if (paymentMethod === "card") {
+        body.card = card;
+      }
+      const order = await callApi("/checkout", token, "POST", body);
       onCartChange();
       onOrderPlaced(order);
     } catch (err) {
@@ -70,7 +100,7 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
         <span className="section-count">{cart.count} {cart.count === 1 ? "item" : "items"}</span>
       </div>
 
-      {error && <p className="error-box">{error}</p>}
+      {error && cart.items.length === 0 && <p className="error-box">{error}</p>}
 
       {cart.items.length === 0 && (
         <div className="empty-state">
@@ -114,7 +144,7 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
             ))}
           </div>
 
-          <div className="checkout-card">
+          <form className="checkout-card" onSubmit={placeOrder}>
             <h3>Order summary</h3>
             <div className="summary-line">
               <span>Total</span>
@@ -130,12 +160,102 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
                 placeholder="e.g. I can meet at Pius Library after 3pm"
               />
             </label>
-            <p className="form-hint">This is a simulated checkout. No real payment is taken. You pay the seller when you meet.</p>
-            <button className="button-yellow full-width" onClick={placeOrder} disabled={placing || hasUnavailable}>
-              {placing ? "Placing order..." : "Place order"}
+
+            <fieldset className="pay-methods">
+              <legend>Payment</legend>
+              <label className={paymentMethod === "card" ? "pay-option active" : "pay-option"}>
+                <input type="radio" name="pay" checked={paymentMethod === "card"} onChange={() => setPaymentMethod("card")} />
+                Pay now with card
+              </label>
+              <label className={paymentMethod === "cash" ? "pay-option active" : "pay-option"}>
+                <input type="radio" name="pay" checked={paymentMethod === "cash"} onChange={() => setPaymentMethod("cash")} />
+                Pay the seller at pickup
+              </label>
+            </fieldset>
+
+            {paymentMethod === "card" && (
+              <div className="card-form">
+                <p className="test-banner">TEST MODE · no real money is charged. Do not enter a real card.</p>
+                <label>
+                  Name on card
+                  <input
+                    type="text"
+                    value={card.name_on_card}
+                    onChange={(e) => changeCard("name_on_card", e.target.value)}
+                    autoComplete="off"
+                    required
+                  />
+                </label>
+                <label>
+                  Card number
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={card.number}
+                    onChange={(e) => changeCard("number", formatCardNumber(e.target.value))}
+                    placeholder="4242 4242 4242 4242"
+                    autoComplete="off"
+                    required
+                  />
+                </label>
+                <div className="card-form-row">
+                  <label>
+                    Expiry
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={card.expiry}
+                      onChange={(e) => changeCard("expiry", formatExpiry(e.target.value))}
+                      placeholder="MM/YY"
+                      autoComplete="off"
+                      required
+                    />
+                  </label>
+                  <label>
+                    CVC
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={card.cvc}
+                      onChange={(e) => changeCard("cvc", e.target.value.replace(/\D/g, ""))}
+                      placeholder="123"
+                      autoComplete="off"
+                      required
+                    />
+                  </label>
+                </div>
+                <details className="test-cards">
+                  <summary>Test card numbers</summary>
+                  <ul>
+                    {TEST_CARDS.map((t) => (
+                      <li key={t.number}>
+                        <button type="button" className="inline-link" onClick={() => changeCard("number", t.number)}>
+                          {t.number}
+                        </button>
+                        <span>{t.result}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p>Use any future expiry date and any 3-digit CVC.</p>
+                </details>
+              </div>
+            )}
+
+            {paymentMethod === "cash" && (
+              <p className="form-hint">You pay the seller in person when you pick up your items.</p>
+            )}
+
+            <button type="submit" className="button-yellow full-width" disabled={placing || hasUnavailable}>
+              {placing
+                ? "Processing..."
+                : paymentMethod === "card"
+                ? `Pay ${formatPrice(cart.total)}`
+                : "Place order"}
             </button>
+            {error && <p className="error-box">{error}</p>}
             {hasUnavailable && <p className="order-warning">Remove or update the items marked above to continue.</p>}
-          </div>
+          </form>
         </div>
       )}
     </div>
