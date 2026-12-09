@@ -103,3 +103,26 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_at TIMESTAMP;
 
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS buyer_read_at TIMESTAMP DEFAULT NOW();
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS seller_read_at TIMESTAMP DEFAULT NOW();
+
+CREATE TABLE IF NOT EXISTS sale_records (
+    sale_record_id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    seller_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    sold_to VARCHAR(100) NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(10) NOT NULL DEFAULT 'cash';
+
+CREATE TABLE IF NOT EXISTS payments (
+    payment_id SERIAL PRIMARY KEY,
+    order_id INTEGER NOT NULL UNIQUE REFERENCES orders(order_id) ON DELETE CASCADE,
+    amount NUMERIC(10, 2) NOT NULL,
+    card_brand VARCHAR(20) NOT NULL,
+    card_last4 CHAR(4) NOT NULL,
+    reference VARCHAR(20) NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'paid',
+    created_at TIMESTAMP DEFAULT NOW()
+);
