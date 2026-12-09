@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from main import app
-from auth import get_current_user, verify_token, is_slu_email, EMAIL_CLAIM
+import auth
+from auth import get_current_user, verify_token, is_slu_email, is_allowed_email, EMAIL_CLAIM
 
 client = TestClient(app)
 
@@ -52,3 +53,15 @@ def test_slu_email_check():
     assert not is_slu_email("student@notslu.edu")
     assert not is_slu_email("student@slu.edu.fake.com")
     assert not is_slu_email(None)
+
+def test_allowed_email_list(monkeypatch):
+    monkeypatch.setattr(auth, "ALLOWED_EMAILS", ["guest@gmail.com"])
+    assert is_allowed_email("student@slu.edu")
+    assert is_allowed_email("Guest@Gmail.com")
+    assert not is_allowed_email("other@gmail.com")
+    assert not is_allowed_email(None)
+
+
+def test_bookstore_email_is_allowed(monkeypatch):
+    monkeypatch.setattr(auth, "BOOKSTORE_EMAILS", ["store@example.com"])
+    assert is_allowed_email("store@example.com")

@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { callApi } from "./api";
-import { mediaUrl, formatPrice, timeAgo, nameFromEmail } from "./helpers";
+import { mediaUrl, formatPrice, timeAgo, nameFromEmail, sellerName } from "./helpers";
 import ProductChat from "./ProductChat";
+import SaveButton from "./SaveButton";
 
-function ProductPage({ productId, getToken, onBack, onReport }) {
+function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted, onCartChange, onOpenCart }) {
   const [product, setProduct] = useState(null);
   const [current, setCurrent] = useState(0);
   const [error, setError] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [cartMessage, setCartMessage] = useState("");
+  const [cartError, setCartError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSold, setConfirmSold] = useState(false);
 
   useEffect(() => {
     loadProduct();
@@ -19,6 +25,41 @@ function ProductPage({ productId, getToken, onBack, onReport }) {
       setProduct(data);
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function addToCart() {
+    setCartMessage("");
+    setCartError("");
+    try {
+      const token = await getToken();
+      await callApi("/cart", token, "POST", { product_id: product.product_id, quantity: quantity });
+      setCartMessage("Added to your cart.");
+      onCartChange();
+    } catch (err) {
+      setCartError(err.message);
+    }
+  }
+
+  async function deleteListing() {
+    try {
+      const token = await getToken();
+      await callApi(`/products/${product.product_id}`, token, "DELETE");
+      onDeleted();
+    } catch (err) {
+      setCartError(err.message);
+    }
+  }
+
+  async function changeSoldStatus(action) {
+    setCartError("");
+    try {
+      const token = await getToken();
+      await callApi(`/products/${product.product_id}/${action}`, token, "POST");
+      setConfirmSold(false);
+      loadProduct();
+    } catch (err) {
+      setCartError(err.message);
     }
   }
 
@@ -35,6 +76,8 @@ function ProductPage({ productId, getToken, onBack, onReport }) {
     return <p className="empty-text">Loading...</p>;
   }
 
+  const stock = Number(product.stock_quantity);
+  const isSold = product.status === "sold";
   const slides = product.photos.map((p) => ({ type: "photo", file: p }));
   if (product.video) {
     slides.push({ type: "video", file: product.video });
@@ -90,17 +133,82 @@ function ProductPage({ productId, getToken, onBack, onReport }) {
           <p className="product-posted">Listed {timeAgo(product.created_at)}</p>
 
           <div className="detail-chips">
+            {product.seller_type === "bookstore" && <span className="chip chip-bookstore">Official SLU Bookstore</span>}
             <span className="chip">{product.condition}</span>
             <span className="chip">{product.category}</span>
           </div>
+
+          {isSold ? (
+            <p className="sold-banner">Marked as sold {timeAgo(product.sold_at)}. Only you can see this listing.</p>
+          ) : (
+            <p className={stock > 0 ? "stock-line" : "stock-line sold-out"}>
+              {stock > 0 ? `${stock} in stock` : "Sold out"}
+            </p>
+          )}
+
+          {!product.is_mine && stock > 0 && (
+            <div className="buy-box">
+              <label className="qty-label">
+                Qty
+                <select value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
+                  {Array.from({ length: Math.min(stock, 10) }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <button className="button-yellow" onClick={addToCart}>Add to cart</button>
+              <SaveButton item={product} getToken={getToken} large={true} />
+            </div>
+          )}
+
+          {!product.is_mine && stock === 0 && <SaveButton item={product} getToken={getToken} large={true} />}
+
+          {cartMessage && (
+            <p className="success-box">
+              {cartMessage} <button className="inline-link" onClick={onOpenCart}>View cart</button>
+            </p>
+          )}
+          {cartError && <p className="error-box">{cartError}</p>}
+
+          {product.is_mine && isSold && (
+            <div className="owner-box">
+              <button className="button-plain" onClick={() => changeSoldStatus("relist")}>Put it back on sale</button>
+            </div>
+          )}
+
+          {product.is_mine && !isSold && (
+            <div className="owner-box">
+              <button className="button-yellow" onClick={() => setConfirmSold(true)}>Mark as sold</button>
+              <button className="button-dark" onClick={() => onEdit(product)}>Edit listing</button>
+              {!confirmDelete && (
+                <button className="button-plain danger" onClick={() => setConfirmDelete(true)}>Delete</button>
+              )}
+              {confirmDelete && (
+                <div className="confirm-box">
+                  <span>Delete this listing? Buyers won't see it anymore.</span>
+                  <button className="button-plain danger" onClick={deleteListing}>Yes, delete</button>
+                  <button className="button-plain" onClick={() => setConfirmDelete(false)}>Keep it</button>
+                </div>
+              )}
+              {confirmSold && (
+                <div className="confirm-box">
+                  <span>Mark this item as sold? It will be removed from the Buy page and only you will see it.</span>
+                  <button className="button-yellow" onClick={() => changeSoldStatus("sold")}>Yes, it's sold</button>
+                  <button className="button-plain" onClick={() => setConfirmSold(false)}>Cancel</button>
+                </div>
+              )}
+            </div>
+          )}
 
           <h3>Description</h3>
           <p className="product-description">{product.description}</p>
 
           <div className="seller-card">
-            <span className="avatar">{nameFromEmail(product.seller_email).charAt(0).toUpperCase()}</span>
+            <span className={product.seller_type === "bookstore" ? "avatar avatar-bookstore" : "avatar"}>
+              {product.seller_type === "bookstore" ? "B" : nameFromEmail(product.seller_email).charAt(0).toUpperCase()}
+            </span>
             <div>
-              <strong>{product.is_mine ? "You" : nameFromEmail(product.seller_email)}</strong>
+              <strong>{product.is_mine ? "You" : sellerName(product)}</strong>
               <span>{product.seller_email}</span>
             </div>
           </div>

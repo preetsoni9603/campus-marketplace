@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS account_type VARCHAR(20) NOT NULL DEFAULT 'student'
+    CHECK (account_type IN ('student', 'bookstore'));
+
 CREATE TABLE IF NOT EXISTS products (
     product_id SERIAL PRIMARY KEY,
     seller_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -15,6 +18,12 @@ CREATE TABLE IF NOT EXISTS products (
     condition VARCHAR(20) NOT NULL CHECK (condition IN ('New', 'Fair', 'Needs repair')),
     created_at TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER NOT NULL DEFAULT 1
+    CHECK (stock_quantity >= 0);
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS status VARCHAR(10) NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active', 'removed'));
 
 CREATE TABLE IF NOT EXISTS product_media (
     media_id SERIAL PRIMARY KEY,
@@ -49,3 +58,48 @@ CREATE TABLE IF NOT EXISTS reports (
     status VARCHAR(20) NOT NULL DEFAULT 'Open' CHECK (status IN ('Open', 'Reviewed', 'Closed')),
     created_at TIMESTAMP DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS saved_items (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    created_at TIMESTAMP DEFAULT NOW(),
+    PRIMARY KEY (user_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS cart_items (
+    cart_item_id SERIAL PRIMARY KEY,
+    buyer_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(product_id) ON DELETE CASCADE,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    added_at TIMESTAMP DEFAULT NOW(),
+    UNIQUE (buyer_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    order_id SERIAL PRIMARY KEY,
+    buyer_id INTEGER NOT NULL REFERENCES users(user_id),
+    total_amount NUMERIC(10, 2) NOT NULL CHECK (total_amount >= 0),
+    pickup_note TEXT NOT NULL DEFAULT '',
+    status VARCHAR(20) NOT NULL DEFAULT 'Placed',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    order_item_id SERIAL PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(product_id),
+    seller_id INTEGER NOT NULL REFERENCES users(user_id),
+    product_name VARCHAR(100) NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS products_search_index
+    ON products USING GIN (to_tsvector('english', name || ' ' || description));
+
+ALTER TABLE products DROP CONSTRAINT IF EXISTS products_status_check;
+ALTER TABLE products ADD CONSTRAINT products_status_check CHECK (status IN ('active', 'removed', 'sold'));
+ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_at TIMESTAMP;
+
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS buyer_read_at TIMESTAMP DEFAULT NOW();
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS seller_read_at TIMESTAMP DEFAULT NOW();

@@ -1,6 +1,10 @@
 import { mediaUrl, formatPrice, timeAgo } from "./helpers";
+import SaveButton from "./SaveButton";
 
-function ListingCard({ item, onOpen, onReport }) {
+function ListingCard({ item, onOpen, onReport, getToken, showSave, showStock }) {
+  const stock = Number(item.stock_quantity);
+  const isSold = item.status === "sold";
+
   return (
     <div className="listing-card">
       <button className="listing-open" onClick={() => onOpen(item.product_id)}>
@@ -15,6 +19,9 @@ function ListingCard({ item, onOpen, onReport }) {
               {item.chat_count} {Number(item.chat_count) === 1 ? "chat" : "chats"}
             </span>
           )}
+          {item.seller_type === "bookstore" && <span className="bookstore-badge">SLU Bookstore</span>}
+          {isSold && <span className="soldout-badge sold-badge">Sold</span>}
+          {showStock && !isSold && stock === 0 && <span className="soldout-badge">Sold out</span>}
         </div>
         <div className="listing-info">
           <span className="listing-price">{formatPrice(item.price)}</span>
@@ -22,7 +29,17 @@ function ListingCard({ item, onOpen, onReport }) {
           <span className="listing-meta">
             {item.category} · {item.condition}
           </span>
-          <span className="listing-time">{timeAgo(item.created_at)}</span>
+          {isSold ? (
+            <span className="listing-time">Sold {timeAgo(item.sold_at)}</span>
+          ) : showStock ? (
+            <span className="listing-time">
+              {stock} in stock{Number(item.sold_count) > 0 ? ` · ${item.sold_count} sold` : ""}
+            </span>
+          ) : (
+            <span className="listing-time">
+              {stock > 1 ? `${stock} available · ` : ""}{timeAgo(item.created_at)}
+            </span>
+          )}
         </div>
       </button>
 
@@ -31,6 +48,8 @@ function ListingCard({ item, onOpen, onReport }) {
           ⚑ Report
         </button>
       )}
+
+      {showSave && <SaveButton item={item} getToken={getToken} />}
     </div>
   );
 }

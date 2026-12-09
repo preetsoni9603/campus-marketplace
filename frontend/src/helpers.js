@@ -40,3 +40,10 @@ export function shortTime(dateText) {
 export function nameFromEmail(email) {
   return email.split("@")[0];
 }
+
+export function sellerName(item) {
+  if (item.seller_type === "bookstore") {
+    return "SLU Bookstore";
+  }
+  return nameFromEmail(item.seller_email);
+}
