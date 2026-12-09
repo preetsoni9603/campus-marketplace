@@ -13,6 +13,8 @@ import reports
 import saved
 import cart
 import orders
+import recommendations
+import ai_writer
 
 load_dotenv()
 
@@ -53,3 +55,5 @@ app.include_router(reports.router)
 app.include_router(saved.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+app.include_router(recommendations.router)
+app.include_router(ai_writer.router)

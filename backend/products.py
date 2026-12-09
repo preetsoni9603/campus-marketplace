@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Form, File, UploadFile
 from pydantic import BaseModel
 from database import get_connection
 from auth import get_current_user
+from recommendations import record_view
 from media import check_photo, check_video, save_file, delete_files, PHOTO_TYPES, VIDEO_TYPES, MAX_PHOTOS
 
 router = APIRouter()
@@ -294,6 +295,11 @@ def get_product(product_id: int, user=Depends(get_current_user)):
         (product_id,),
     )
     media = cur.fetchall()
+
+    if product["seller_id"] != user["user_id"]:
+        record_view(cur, user["user_id"], product_id)
+        conn.commit()
+
     cur.close()
     conn.close()
 
@@ -320,7 +326,8 @@ def update_product(product_id: int, changes: ProductUpdate, user=Depends(get_cur
         cur.execute(
             """
             UPDATE products
-            SET name = %s, description = %s, category = %s, price = %s, condition = %s, stock_quantity = %s
+            SET name = %s, description = %s, category = %s, price = %s, condition = %s, stock_quantity = %s,
+                ai_summary = NULL, ai_summary_at = NULL
             WHERE product_id = %s
             RETURNING *
             """,

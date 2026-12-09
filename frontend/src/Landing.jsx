@@ -52,17 +52,17 @@ function Landing({ onLogin, onSignup, error }) {
           <div className="step">
             <span className="step-number">1</span>
             <h3>Sign up</h3>
-            <p>Create an account with your @slu.edu email. Only SLU students and staff can join.</p>
+            <p>Create an account with your @slu.edu email. The marketplace is only for SLU students, staff and the SLU Bookstore.</p>
           </div>
           <div className="step">
             <span className="step-number">2</span>
-            <h3>List or search</h3>
-            <p>Post something you want to sell, or search what others have listed by keyword, category and price.</p>
+            <h3>Find what you need</h3>
+            <p>Search by keyword, type and price, or browse items recommended for you based on what you view and save.</p>
           </div>
           <div className="step">
             <span className="step-number">3</span>
-            <h3>Check out</h3>
-            <p>Add items to your cart and place an order. Stock updates right away, so nothing is sold twice.</p>
+            <h3>Buy or sell</h3>
+            <p>Pay by card in test mode or at pickup, message the seller, and list your own items in a few minutes.</p>
           </div>
         </div>
       </section>

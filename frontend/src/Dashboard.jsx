@@ -132,6 +132,7 @@ function Dashboard({ email, accountType, onLogout, getToken }) {
             productId={openProductId}
             getToken={getToken}
             onBack={() => setOpenProductId(null)}
+            onOpen={setOpenProductId}
             onReport={reportProduct}
             onEdit={editProduct}
             onDeleted={productDeleted}

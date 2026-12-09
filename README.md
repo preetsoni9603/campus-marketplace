@@ -8,6 +8,8 @@ Built for **CSCI 5360 Web Technologies**, project **R3: Marketplace with Search 
 **For buyers**
 - Search listings by keyword (PostgreSQL full-text search with ranking and partial words)
 - Filter by seller (students or SLU Bookstore), type, condition and price, and sort by best match, newest or price
+- **Recommended for you**: a row of items picked from what you view, save, message about, add to your cart and buy (popular items for new users)
+- **Similar items** on every item page, matched by type, words and price
 - Save items with the heart button
 - Add items to a cart, pick a quantity and check out
 - Pay with the **test payment gateway** (no real money) or choose to pay the seller at pickup
@@ -15,6 +17,8 @@ Built for **CSCI 5360 Web Technologies**, project **R3: Marketplace with Search 
 - Message sellers and read every chat in one **Messages** inbox
 
 **For sellers**
+- **AI overview** on every item page: Claude looks at the listing's photos (up to 3) and reads its text, then writes a short paragraph for buyers about what the item is, what the photos show about its condition, and anything the photos show that the listing does not mention. It is made once, saved, and made again only after the seller edits the listing
+- **Write with AI**: Claude writes a short, honest description from the item name, type, condition, optional notes and the first photo. The seller can edit it before posting
 - Post items with up to 10 photos, one video (50 MB max), price, type, condition and quantity
 - Edit or delete listings
 - **Inventory:** each listing has a quantity. When a seller marks 1 of 5 as sold, the listing shows 4 left
@@ -51,6 +55,8 @@ campus-marketplace/
 │   ├── database.py        PostgreSQL connection
 │   ├── schema.sql         all database tables
 │   ├── products.py        listings, search, edit, delete, mark as sold
+│   ├── recommendations.py recommended for you and similar items
+│   ├── ai_writer.py       AI product descriptions with Claude, checks and fallback
 │   ├── media.py           photo and video uploads
 │   ├── saved.py           saved items
 │   ├── cart.py            cart and checkout
@@ -59,6 +65,11 @@ campus-marketplace/
 │   ├── chat.py            messages between buyers and sellers
 │   ├── reports.py         issue reports
 │   ├── notify.py          report emails
+│   ├── demo_data.py       sample listings used by the two scripts below
+│   ├── seed_demo.py       fills your database with demo listings
+│   ├── evaluate.py        measures search, recommendations, speed and overselling
+│   ├── evaluate_ai.py     checks AI descriptions for length, honesty and contact details
+│   ├── evaluation_results.md
 │   ├── test_*.py          automated tests
 │   ├── requirements.txt
 │   └── .env.example
@@ -92,6 +103,8 @@ campus-marketplace/
 | payments | test card payments (brand, last 4 digits and reference only) |
 | sale_records | sales a seller marked by hand (sold to, quantity, price) |
 | conversations, messages | chats about a listing, with read tracking |
+| product_views | how many times each user opened each listing (used for recommendations) |
+| ai_requests | each AI description request (used for the hourly limit and timing) |
 | reports | issue reports |
 
 ## Setup
@@ -154,6 +167,9 @@ Fill in `backend/.env`:
 | BOOKSTORE_EMAILS | emails that act as the SLU Bookstore, separated by commas |
 | REPORT_EMAIL_TO | where report emails go |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD | email server login. For Gmail use `smtp.gmail.com`, port `587` and an App Password |
+| ANTHROPIC_API_KEY | Claude API key for Write with AI. Leave empty to use the built-in description instead |
+| AI_MODEL | Claude model, default `claude-haiku-5-5` |
+| AI_HOURLY_LIMIT | AI descriptions each user can request per hour, default 10 |
 
 Start it:
 
@@ -187,6 +203,74 @@ Checkout has a card form that works like a real payment page but never charges m
 
 Use any future expiry date and any 3-digit CVC. The server checks the card number (Luhn check), expiry and CVC. A declined card changes nothing: stock and the cart stay the same. Only the card brand, last 4 digits and a reference like `PAY-3F9A21C0` are saved. The full card number and CVC are never stored.
 
+## How recommendations work
+
+Every time you open a listing that isn't yours, the view is saved in `product_views`. Your interest in an item is the sum of these points:
+
+| Action | Points |
+|---|---|
+| View (counted up to 3 times) | 1 each |
+| Save | 3 |
+| Add to cart | 3 |
+| Message the seller | 4 |
+| Buy | 5 |
+
+Each item for sale gets a score from 0 to 1:
+
+- **50% type**: how much of your interest is in the same type (Books, Electronics, ...)
+- **40% words**: how many words it shares with the items you liked (name counts twice, common words like "used" are ignored)
+- **10% popularity**: views, saves and sales from everyone
+
+Items you already looked at count half, so new items come first. Your own items, sold out items, and items in your cart or already bought are never recommended. New users with no history see the most popular items.
+
+**Similar items** use the same idea for one listing: 50% same type, 40% shared words and 10% close price.
+
+## How Write with AI works
+
+1. The seller fills in the name, type and condition (and optional notes), then clicks **Write with AI**.
+2. The backend checks the input and the seller's hourly limit (10 by default, stored in `ai_requests`).
+3. It sends the details and the first photo to the Claude Messages API with rules: 2 to 4 honest sentences, only facts the seller gave or the photo shows, no invented brands, no prices or contact details.
+4. My own checks clean the answer before the seller sees it: markdown is removed, any sentence with a phone number, email, link or price is dropped, the text is cut to 500 characters at a sentence end, and "needs some repair" is added if the item needs repair and the AI left it out.
+5. If no API key is set, the AI times out (20 s) or the answer is too short, a built-in description is written from the details instead, so the button always works.
+
+The **AI overview** on the item page uses the same call with all of the listing's photos (up to 3) and its text. The answer goes through the same checks, is saved in `products.ai_summary`, and is cleared when the seller edits the listing, so each listing costs one AI call until it changes. If AI is off or fails, the overview box is simply hidden from buyers.
+
+The seller can edit the text before posting. Test it with `python evaluate_ai.py`, which checks the 36 demo items and writes `ai_evaluation_results.md`.
+
+## Demo data
+
+To fill the app with sample listings (6 students and the SLU Bookstore, with simple photos):
+
+```
+cd backend
+python seed_demo.py
+```
+
+All demo accounts use emails like `demo.alex@slu.edu`. Remove them with `python seed_demo.py --remove`.
+
+## Evaluation
+
+`evaluate.py` measures the project on its own empty database (all data in it is deleted):
+
+```
+psql -U postgres -c "CREATE DATABASE marketplace_eval;"
+set EVAL_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/marketplace_eval
+python evaluate.py
+```
+
+It writes [`backend/evaluation_results.md`](backend/evaluation_results.md). Latest results:
+
+| What | Result |
+|---|---|
+| Search Precision@5 (12 queries) | 0.93 |
+| Recommended for you Precision@5 (14 topics) | 1.00, compared with 0.06 for popular items only |
+| Similar items Precision@4 | 0.95 |
+| Search speed with 3,144 listings | 28 ms median, 45 ms 95th percentile |
+| Recommendations speed | 119 ms median |
+| Overselling: 25 buyers, 5 in stock, 3 rounds | exactly 5 sold each round, stock never below 0 |
+
+The test listings are generated, so each topic uses clear words. Scores on real listings would be lower.
+
 ## API routes
 
 Every route except `/health` needs a logged-in user (`Authorization: Bearer <token>`). Without a valid token the API returns **401**.
@@ -198,6 +282,10 @@ Every route except `/health` needs a logged-in user (`Authorization: Bearer <tok
 | GET | /products | Search and filter listings (`q`, `category`, `condition`, `min_price`, `max_price`, `seller`, `sort`) |
 | POST | /products | Create a listing with photos, video and quantity |
 | GET | /products/mine | Your listings with chat and sold counts |
+| GET | /recommendations | Up to 8 items recommended for you, each with a reason |
+| POST | /ai/describe | Write a description (`name`, `category`, `condition`, optional `notes` and `photo`) |
+| GET | /products/{id}/ai-summary | The AI overview for a listing (made and saved on the first visit) |
+| GET | /products/{id}/similar | Up to 4 items similar to this one |
 | GET | /products/{id} | One listing |
 | PUT | /products/{id} | Edit your listing |
 | DELETE | /products/{id} | Delete your listing |
@@ -233,4 +321,4 @@ set TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/marketplace_
 pytest
 ```
 
-These cover checkout, two buyers racing for the last item (only one wins, stock never goes below 0), marking items sold, the test payment gateway, the messages inbox and the bookstore filter.
+These cover checkout, two buyers racing for the last item (only one wins, stock never goes below 0), marking items sold, the test payment gateway, the messages inbox, the bookstore filter and recommendations.
