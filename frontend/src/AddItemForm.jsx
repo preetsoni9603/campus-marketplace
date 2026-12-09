@@ -16,6 +16,38 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
   const [video, setVideo] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
+  const [aiSource, setAiSource] = useState("");
+
+  async function writeWithAi() {
+    setError("");
+    setAiMessage("");
+    if (name.trim().length < 3 || !category || !condition) {
+      setError("Add a name, type and condition first, then the AI can write the description.");
+      return;
+    }
+    const form = new FormData();
+    form.append("name", name);
+    form.append("category", category);
+    form.append("condition", condition);
+    form.append("notes", notes);
+    if (photos.length > 0) {
+      form.append("photo", photos[0].file);
+    }
+    setWriting(true);
+    try {
+      const token = await getToken();
+      const result = await callApi("/ai/describe", token, "POST", form);
+      setDescription(result.description);
+      setAiSource(result.source);
+      setAiMessage(result.message);
+    } catch (err) {
+      setError(err.message);
+    }
+    setWriting(false);
+  }
 
   function addPhotos(event) {
     const chosen = Array.from(event.target.files);
@@ -162,11 +194,6 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="Calculus textbook" required />
         </label>
 
-        <label>
-          Description
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Edition, size, pickup location..." required />
-        </label>
-
         <div className="form-row">
           <label>
             Type
@@ -200,6 +227,33 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
             ))}
           </div>
         </fieldset>
+
+        <div className="description-field">
+          <div className="description-top">
+            <label htmlFor="item-description">Description</label>
+            <button type="button" className="ai-button" onClick={writeWithAi} disabled={writing}>
+              {writing ? "Writing..." : "✨ Write with AI"}
+            </button>
+          </div>
+          <input
+            type="text"
+            className="ai-notes"
+            aria-label="Details for the AI (optional)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={300}
+            placeholder="Optional details for the AI: edition, size, what is included"
+          />
+          <textarea
+            id="item-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={5}
+            placeholder="Describe the item, or click Write with AI"
+            required
+          />
+          {aiMessage && <p className={aiSource === "ai" ? "form-hint ai-hint" : "form-hint"}>{aiMessage}</p>}
+        </div>
       </section>
 
       {error && <p className="error-box">{error}</p>}

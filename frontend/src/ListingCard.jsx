@@ -26,6 +26,7 @@ function ListingCard({ item, onOpen, onReport, getToken, showSave, showStock }) 
         <div className="listing-info">
           <span className="listing-price">{formatPrice(item.price)}</span>
           <span className="listing-name">{item.name}</span>
+          {item.reason && <span className="listing-reason">{item.reason}</span>}
           <span className="listing-meta">
             {item.category} · {item.condition}
           </span>

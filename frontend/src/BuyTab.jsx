@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { callApi } from "./api";
 import { CATEGORIES, CONDITIONS } from "./options";
 import ListingCard from "./ListingCard";
+import RecommendedRow from "./RecommendedRow";
 
 const SORTS = [
   { value: "", label: "Best match" },
@@ -142,6 +143,16 @@ function BuyTab({ getToken, onOpen, onReport, myEmail }) {
           )}
         </div>
       </div>
+
+      {!hasFilters && (
+        <RecommendedRow
+          title="Recommended for you"
+          subtitle="Based on what you view, save and buy"
+          path="/recommendations"
+          getToken={getToken}
+          onOpen={onOpen}
+        />
+      )}
 
       <div className="section-header">
         <h2>{heading}</h2>

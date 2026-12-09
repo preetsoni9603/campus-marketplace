@@ -3,8 +3,10 @@ import { callApi } from "./api";
 import { mediaUrl, formatPrice, timeAgo, nameFromEmail, sellerName } from "./helpers";
 import ProductChat from "./ProductChat";
 import SaveButton from "./SaveButton";
+import RecommendedRow from "./RecommendedRow";
+import AiSummary from "./AiSummary";
 
-function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted, onCartChange, onOpenCart }) {
+function ProductPage({ productId, getToken, onBack, onOpen, onReport, onEdit, onDeleted, onCartChange, onOpenCart }) {
   const [product, setProduct] = useState(null);
   const [current, setCurrent] = useState(0);
   const [error, setError] = useState("");
@@ -19,6 +21,7 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
   const [ownerMessage, setOwnerMessage] = useState("");
 
   useEffect(() => {
+    window.scrollTo(0, 0);
     loadProduct();
   }, [productId]);
 
@@ -273,6 +276,8 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
           <h3>Description</h3>
           <p className="product-description">{product.description}</p>
 
+          <AiSummary productId={product.product_id} getToken={getToken} isMine={product.is_mine} />
+
           <div className="seller-card">
             <span className={product.seller_type === "bookstore" ? "avatar avatar-bookstore" : "avatar"}>
               {product.seller_type === "bookstore" ? "B" : nameFromEmail(product.seller_email).charAt(0).toUpperCase()}
@@ -292,6 +297,14 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
           )}
         </div>
       </div>
+
+      <RecommendedRow
+        title="Similar items"
+        subtitle="Same type and similar words"
+        path={`/products/${productId}/similar`}
+        getToken={getToken}
+        onOpen={onOpen}
+      />
     </div>
   );
 }

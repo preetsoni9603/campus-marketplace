@@ -2561,3 +2561,128 @@ button:disabled {
     font-size: 24px;
   }
 }
+
+.recommended {
+  margin-bottom: 32px;
+}
+
+.product-page + .recommended {
+  margin-top: 40px;
+}
+
+.section-subtitle {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: #6a70a0;
+}
+
+.recommended-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 230px;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 2px 2px 12px;
+  scroll-snap-type: x mandatory;
+}
+
+.recommended-row .listing-card {
+  scroll-snap-align: start;
+}
+
+.listing-reason {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--indigo);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .recommended-row {
+    grid-auto-columns: 70%;
+    gap: 12px;
+  }
+}
+
+.description-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.description-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.description-top label {
+  font-weight: 700;
+}
+
+.ai-button {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background-color: var(--indigo);
+  color: white;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.ai-button:hover {
+  opacity: 0.9;
+}
+
+.ai-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ai-notes {
+  font-size: 15px;
+}
+
+.ai-hint {
+  color: var(--indigo);
+  font-weight: 700;
+}
+
+.ai-summary {
+  margin: 16px 0 4px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background-color: #eef0fb;
+}
+
+.ai-summary h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: var(--indigo);
+}
+
+.ai-summary p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.ai-summary-off p {
+  color: #6a70a0;
+  font-size: 15px;
+}
+
+.ai-loading {
+  color: #6a70a0;
+  font-style: italic;
+}
+
+.ai-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: #6a70a0;
+}
