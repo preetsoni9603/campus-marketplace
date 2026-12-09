@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from database import get_connection
 from auth import get_current_user
 from products import COVER_PHOTO
+from payments import CardDetails, charge_test_card
 
 router = APIRouter()
 
@@ -20,6 +21,8 @@ class CartChange(BaseModel):
 
 class CheckoutRequest(BaseModel):
     pickup_note: str = ""
+    payment_method: str = "cash"
+    card: CardDetails | None = None
 
 
 def check_quantity(quantity):
@@ -158,6 +161,14 @@ def checkout(request: CheckoutRequest, user=Depends(get_current_user)):
     pickup_note = request.pickup_note.strip()
     if len(pickup_note) > MAX_PICKUP_NOTE:
         raise HTTPException(status_code=422, detail=f"Pickup note must be {MAX_PICKUP_NOTE} characters or less")
+    if request.payment_method not in ("cash", "card"):
+        raise HTTPException(status_code=422, detail="Payment method must be cash or card")
+    if request.payment_method == "card" and request.card is None:
+        raise HTTPException(status_code=422, detail="Please enter your card details")
+
+    payment = None
+    if request.payment_method == "card":
+        payment = charge_test_card(request.card)
 
     conn = get_connection()
     cur = conn.cursor()
@@ -183,11 +194,13 @@ def checkout(request: CheckoutRequest, user=Depends(get_current_user)):
             cur.execute(
                 """
                 UPDATE products
-                SET stock_quantity = stock_quantity - %s
-                WHERE product_id = %s AND status = 'active' AND stock_quantity >= %s
+                SET stock_quantity = stock_quantity - %(q)s,
+                    status = CASE WHEN stock_quantity = %(q)s THEN 'sold' ELSE status END,
+                    sold_at = CASE WHEN stock_quantity = %(q)s THEN NOW() ELSE sold_at END
+                WHERE product_id = %(id)s AND status = 'active' AND stock_quantity >= %(q)s
                 RETURNING product_id, name, price, seller_id
                 """,
-                (item["quantity"], item["product_id"], item["quantity"]),
+                {"q": item["quantity"], "id": item["product_id"]},
             )
             product = cur.fetchone()
 
@@ -207,13 +220,26 @@ def checkout(request: CheckoutRequest, user=Depends(get_current_user)):
 
         cur.execute(
             """
-            INSERT INTO orders (buyer_id, total_amount, pickup_note)
-            VALUES (%s, %s, %s)
-            RETURNING order_id, total_amount, pickup_note, status, created_at
+            INSERT INTO orders (buyer_id, total_amount, pickup_note, payment_method, status)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING order_id, total_amount, pickup_note, payment_method, status, created_at
             """,
-            (user["user_id"], total, pickup_note),
+            (user["user_id"], total, pickup_note, request.payment_method,
+             "Paid" if payment else "Pay at pickup"),
         )
         order = cur.fetchone()
+
+        order["payment"] = None
+        if payment:
+            cur.execute(
+                """
+                INSERT INTO payments (order_id, amount, card_brand, card_last4, reference)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING card_brand, card_last4, reference, status, created_at
+                """,
+                (order["order_id"], total, payment["card_brand"], payment["card_last4"], payment["reference"]),
+            )
+            order["payment"] = cur.fetchone()
 
         for product, quantity in bought:
             cur.execute(
