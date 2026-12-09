@@ -12,7 +12,11 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
   const [cartMessage, setCartMessage] = useState("");
   const [cartError, setCartError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmSold, setConfirmSold] = useState(false);
+  const [showSoldForm, setShowSoldForm] = useState(false);
+  const [soldQuantity, setSoldQuantity] = useState(1);
+  const [soldTo, setSoldTo] = useState("");
+  const [relistQuantity, setRelistQuantity] = useState("1");
+  const [ownerMessage, setOwnerMessage] = useState("");
 
   useEffect(() => {
     loadProduct();
@@ -51,12 +55,37 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
     }
   }
 
-  async function changeSoldStatus(action) {
+  async function markSold(event) {
+    event.preventDefault();
     setCartError("");
+    setOwnerMessage("");
     try {
       const token = await getToken();
-      await callApi(`/products/${product.product_id}/${action}`, token, "POST");
-      setConfirmSold(false);
+      const result = await callApi(`/products/${product.product_id}/sold`, token, "POST", {
+        quantity: Number(soldQuantity),
+        sold_to: soldTo,
+      });
+      const left = result.product.stock_quantity;
+      setOwnerMessage(
+        `Marked ${soldQuantity} sold to ${soldTo.trim()}. ` +
+          (left > 0 ? `${left} left for sale.` : "This item is now sold out and hidden from buyers.")
+      );
+      setShowSoldForm(false);
+      setSoldQuantity(1);
+      setSoldTo("");
+      loadProduct();
+    } catch (err) {
+      setCartError(err.message);
+    }
+  }
+
+  async function relist() {
+    setCartError("");
+    setOwnerMessage("");
+    try {
+      const token = await getToken();
+      await callApi(`/products/${product.product_id}/relist`, token, "POST", { quantity: Number(relistQuantity) });
+      setOwnerMessage("Your item is back on sale.");
       loadProduct();
     } catch (err) {
       setCartError(err.message);
@@ -139,10 +168,10 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
           </div>
 
           {isSold ? (
-            <p className="sold-banner">Marked as sold {timeAgo(product.sold_at)}. Only you can see this listing.</p>
+            <p className="sold-banner">Sold out {timeAgo(product.sold_at)}. Only you can see this listing.</p>
           ) : (
             <p className={stock > 0 ? "stock-line" : "stock-line sold-out"}>
-              {stock > 0 ? `${stock} in stock` : "Sold out"}
+              {stock > 0 ? (stock === 1 ? "1 left" : `${stock} left`) : "Sold out"}
             </p>
           )}
 
@@ -170,15 +199,63 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
           )}
           {cartError && <p className="error-box">{cartError}</p>}
 
+          {ownerMessage && <p className="success-box">{ownerMessage}</p>}
+
           {product.is_mine && isSold && (
             <div className="owner-box">
-              <button className="button-plain" onClick={() => changeSoldStatus("relist")}>Put it back on sale</button>
+              <label className="qty-label">
+                Quantity
+                <input
+                  className="qty-input"
+                  type="number"
+                  min="1"
+                  value={relistQuantity}
+                  onChange={(e) => setRelistQuantity(e.target.value)}
+                />
+              </label>
+              <button className="button-plain" onClick={relist}>Put it back on sale</button>
             </div>
           )}
 
-          {product.is_mine && !isSold && (
+          {product.is_mine && !isSold && showSoldForm && (
+            <form className="sold-form" onSubmit={markSold}>
+              <h3>Mark as sold</h3>
+              <div className="sold-form-row">
+                <label>
+                  Quantity sold
+                  <select value={soldQuantity} onChange={(e) => setSoldQuantity(e.target.value)}>
+                    {Array.from({ length: Math.min(stock, 50) }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Sold to
+                  <input
+                    type="text"
+                    value={soldTo}
+                    maxLength={100}
+                    onChange={(e) => setSoldTo(e.target.value)}
+                    placeholder="Buyer's name or email"
+                    required
+                  />
+                </label>
+              </div>
+              <p className="form-hint">
+                {stock - soldQuantity > 0
+                  ? `${stock - soldQuantity} will stay for sale.`
+                  : "This sells the last one, so the item will be hidden from buyers."}
+              </p>
+              <div className="owner-box">
+                <button type="submit" className="button-yellow">Save sale</button>
+                <button type="button" className="button-plain" onClick={() => setShowSoldForm(false)}>Cancel</button>
+              </div>
+            </form>
+          )}
+
+          {product.is_mine && !isSold && !showSoldForm && (
             <div className="owner-box">
-              <button className="button-yellow" onClick={() => setConfirmSold(true)}>Mark as sold</button>
+              <button className="button-yellow" onClick={() => setShowSoldForm(true)}>Mark as sold</button>
               <button className="button-dark" onClick={() => onEdit(product)}>Edit listing</button>
               {!confirmDelete && (
                 <button className="button-plain danger" onClick={() => setConfirmDelete(true)}>Delete</button>
@@ -188,13 +265,6 @@ function ProductPage({ productId, getToken, onBack, onReport, onEdit, onDeleted,
                   <span>Delete this listing? Buyers won't see it anymore.</span>
                   <button className="button-plain danger" onClick={deleteListing}>Yes, delete</button>
                   <button className="button-plain" onClick={() => setConfirmDelete(false)}>Keep it</button>
-                </div>
-              )}
-              {confirmSold && (
-                <div className="confirm-box">
-                  <span>Mark this item as sold? It will be removed from the Buy page and only you will see it.</span>
-                  <button className="button-yellow" onClick={() => changeSoldStatus("sold")}>Yes, it's sold</button>
-                  <button className="button-plain" onClick={() => setConfirmSold(false)}>Cancel</button>
                 </div>
               )}
             </div>

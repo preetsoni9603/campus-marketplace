@@ -10,7 +10,7 @@ function ListingCard({ item, onOpen, onReport, getToken, showSave, showStock }) 
       <button className="listing-open" onClick={() => onOpen(item.product_id)}>
         <div className="listing-photo">
           {item.cover_photo ? (
-            <img src={mediaUrl(item.cover_photo)} alt={item.name} loading="lazy" />
+            <img src={mediaUrl(item.cover_photo)} alt="" loading="lazy" onError={(e) => e.target.classList.add("photo-missing")} />
           ) : (
             <span className="no-photo">No photo</span>
           )}
@@ -33,7 +33,8 @@ function ListingCard({ item, onOpen, onReport, getToken, showSave, showStock }) 
             <span className="listing-time">Sold {timeAgo(item.sold_at)}</span>
           ) : showStock ? (
             <span className="listing-time">
-              {stock} in stock{Number(item.sold_count) > 0 ? ` · ${item.sold_count} sold` : ""}
+              <span className="stock-pill">{stock} left</span>
+              {Number(item.sold_count) > 0 ? ` ${item.sold_count} sold` : ""}
             </span>
           ) : (
             <span className="listing-time">
@@ -44,8 +45,8 @@ function ListingCard({ item, onOpen, onReport, getToken, showSave, showStock }) 
       </button>
 
       {onReport && (
-        <button className="card-report" onClick={() => onReport(item)} aria-label={`Report ${item.name}`}>
-          ⚑ Report
+        <button className="card-report" onClick={() => onReport(item)} aria-label={`Report ${item.name}`} title="Report this listing">
+          ⚑
         </button>
       )}
 
