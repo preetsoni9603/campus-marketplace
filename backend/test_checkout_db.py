@@ -73,7 +73,8 @@ def test_checkout_saves_order_and_lowers_stock_once():
     orders = client.get("/orders", headers=as_user("buyer@slu.edu")).json()
     assert len(orders) == 1 and orders[0]["items"][0]["quantity"] == 2
     sales = client.get("/sales", headers=as_user("seller@slu.edu")).json()
-    assert sales[0]["buyer_email"] == "buyer@slu.edu"
+    assert sales[0]["sold_to"] == "buyer@slu.edu"
+    assert sales[0]["sale_type"] == "online"
 
 
 def test_two_buyers_last_item_only_one_wins():
@@ -165,7 +166,7 @@ def test_mark_as_sold_hides_listing_from_buyers():
     product_id = post_item(client, "seller@slu.edu", 2)
     client.post("/cart", headers=buyer, json={"product_id": product_id})
 
-    assert client.post(f"/products/{product_id}/sold", headers=seller).status_code == 200
+    assert client.post(f"/products/{product_id}/sold", headers=seller, json={"quantity": 2, "sold_to": "Sam"}).status_code == 200
     mine = client.get("/products/mine", headers=seller).json()
     assert [p["status"] for p in mine] == ["sold"]
     assert client.get(f"/products/{product_id}", headers=seller).status_code == 200
@@ -175,7 +176,8 @@ def test_mark_as_sold_hides_listing_from_buyers():
     assert client.get("/cart", headers=buyer).json()["items"] == []
     assert client.post(f"/products/{product_id}/conversations", headers=buyer).status_code == 400
 
-    assert client.post(f"/products/{product_id}/relist", headers=seller).status_code == 200
+    assert client.post(f"/products/{product_id}/relist", headers=seller, json={"quantity": 3}).status_code == 200
+    assert stock_of(client, product_id) == 3
     assert client.get(f"/products/{product_id}", headers=buyer).status_code == 200
 
 
@@ -183,7 +185,8 @@ def test_only_owner_can_mark_as_sold():
     client = TestClient(app)
     product_id = post_item(client, "seller@slu.edu", 1)
 
-    assert client.post(f"/products/{product_id}/sold", headers=as_user("other@slu.edu")).status_code == 403
+    response = client.post(f"/products/{product_id}/sold", headers=as_user("other@slu.edu"), json={"sold_to": "Sam"})
+    assert response.status_code == 403
 
 
 def test_inbox_shows_chats_and_unread_count():
@@ -207,3 +210,83 @@ def test_inbox_shows_chats_and_unread_count():
     client.get(f"/conversations/{conversation_id}/messages", headers=seller)
     assert client.get("/conversations/unread", headers=seller).json()["unread"] == 0
     assert client.get("/conversations", headers=buyer).json()[0]["role"] == "buying"
+
+
+TEST_VISA = {"name_on_card": "Test Buyer", "number": "4242 4242 4242 4242", "expiry": "12/30", "cvc": "123"}
+
+
+def test_mark_some_sold_keeps_rest_for_sale():
+    client = TestClient(app)
+    seller = as_user("seller@slu.edu")
+    product_id = post_item(client, "seller@slu.edu", 5)
+
+    response = client.post(f"/products/{product_id}/sold", headers=seller, json={"quantity": 1, "sold_to": "Maya"})
+    assert response.status_code == 200
+    assert response.json()["product"]["stock_quantity"] == 4
+    assert response.json()["product"]["status"] == "active"
+
+    product = client.get(f"/products/{product_id}", headers=as_user("buyer@slu.edu")).json()
+    assert product["stock_quantity"] == 4
+
+    mine = client.get("/products/mine", headers=seller).json()[0]
+    assert mine["sold_count"] == 1
+
+    sales = client.get("/sales", headers=seller).json()
+    assert sales[0]["sale_type"] == "in_person"
+    assert sales[0]["sold_to"] == "Maya"
+    assert sales[0]["quantity"] == 1
+
+
+def test_cannot_mark_more_sold_than_in_stock():
+    client = TestClient(app)
+    seller = as_user("seller@slu.edu")
+    product_id = post_item(client, "seller@slu.edu", 2)
+
+    assert client.post(f"/products/{product_id}/sold", headers=seller, json={"quantity": 3, "sold_to": "Maya"}).status_code == 409
+    assert client.post(f"/products/{product_id}/sold", headers=seller, json={"quantity": 0, "sold_to": "Maya"}).status_code == 422
+    assert client.post(f"/products/{product_id}/sold", headers=seller, json={"quantity": 1, "sold_to": "  "}).status_code == 422
+    assert stock_of(client, product_id) == 2
+
+
+def test_selling_last_unit_online_marks_item_sold():
+    client = TestClient(app)
+    product_id = post_item(client, "seller@slu.edu", 1)
+    client.post("/cart", headers=as_user("buyer@slu.edu"), json={"product_id": product_id})
+    client.post("/checkout", headers=as_user("buyer@slu.edu"), json={})
+
+    mine = client.get("/products/mine", headers=as_user("seller@slu.edu")).json()[0]
+    assert mine["status"] == "sold"
+    assert client.get(f"/products/{product_id}", headers=as_user("buyer@slu.edu")).status_code == 404
+
+
+def test_card_payment_saves_receipt_without_full_card_number():
+    client = TestClient(app)
+    buyer = as_user("buyer@slu.edu")
+    product_id = post_item(client, "seller@slu.edu", 2)
+    client.post("/cart", headers=buyer, json={"product_id": product_id})
+
+    response = client.post("/checkout", headers=buyer, json={"payment_method": "card", "card": TEST_VISA})
+    assert response.status_code == 201
+    order = response.json()
+    assert order["status"] == "Paid"
+    assert order["payment"]["card_brand"] == "Visa"
+    assert order["payment"]["card_last4"] == "4242"
+    assert order["payment"]["reference"].startswith("PAY-")
+
+    saved = client.get("/orders", headers=buyer).json()[0]
+    assert saved["card_last4"] == "4242"
+    assert "4242424242424242" not in str(saved)
+
+
+def test_declined_card_does_not_change_stock_or_cart():
+    client = TestClient(app)
+    buyer = as_user("buyer@slu.edu")
+    product_id = post_item(client, "seller@slu.edu", 2)
+    client.post("/cart", headers=buyer, json={"product_id": product_id})
+
+    declined = dict(TEST_VISA, number="4000 0000 0000 0002")
+    response = client.post("/checkout", headers=buyer, json={"payment_method": "card", "card": declined})
+    assert response.status_code == 402
+    assert stock_of(client, product_id) == 2
+    assert len(client.get("/cart", headers=buyer).json()["items"]) == 1
+    assert client.get("/orders", headers=buyer).json() == []
