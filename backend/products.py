@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from database import get_connection
 from auth import get_current_user
 from recommendations import record_view
-from media import check_photo, check_video, save_file, delete_files, PHOTO_TYPES, VIDEO_TYPES, MAX_PHOTOS
+from media import check_photo, check_video, save_file, PHOTO_TYPES, VIDEO_TYPES, MAX_PHOTOS
 
 router = APIRouter()
 
@@ -102,7 +102,6 @@ def add_product(
     if video is not None and video.filename:
         video_data = (check_video(video), VIDEO_TYPES[video.content_type])
 
-    saved_files = []
     conn = get_connection()
     cur = conn.cursor()
 
@@ -118,16 +117,14 @@ def add_product(
         new_product = cur.fetchone()
 
         for position, (data, extension) in enumerate(photo_data):
-            file_name = save_file(data, extension)
-            saved_files.append(file_name)
+            file_name = save_file(cur, data, extension)
             cur.execute(
                 "INSERT INTO product_media (product_id, file_name, media_type, position) VALUES (%s, %s, 'photo', %s)",
                 (new_product["product_id"], file_name, position),
             )
 
         if video_data is not None:
-            file_name = save_file(video_data[0], video_data[1])
-            saved_files.append(file_name)
+            file_name = save_file(cur, video_data[0], video_data[1])
             cur.execute(
                 "INSERT INTO product_media (product_id, file_name, media_type, position) VALUES (%s, %s, 'video', 0)",
                 (new_product["product_id"], file_name),
@@ -136,7 +133,6 @@ def add_product(
         conn.commit()
     except Exception:
         conn.rollback()
-        delete_files(saved_files)
         raise
     finally:
         cur.close()

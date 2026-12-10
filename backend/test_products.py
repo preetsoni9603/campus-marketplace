@@ -2,7 +2,6 @@ from fastapi.testclient import TestClient
 from main import app
 from auth import get_current_user
 import products
-import media
 
 client = TestClient(app)
 
@@ -24,8 +23,11 @@ def photo(name="book.png"):
 
 
 class FakeCursor:
+    queries = []
+
     def execute(self, sql, values=None):
         self.values = values
+        FakeCursor.queries.append(sql)
 
     def fetchone(self):
         return {"product_id": 1, "seller_id": 1, "name": "Calculus textbook"}
@@ -63,13 +65,13 @@ def test_add_item_without_login_returns_401():
     assert response.status_code == 401
 
 
-def test_add_good_item_saves_photo(monkeypatch, tmp_path):
+def test_add_good_item_saves_photo(monkeypatch):
     monkeypatch.setattr(products, "get_connection", lambda: FakeConnection())
-    monkeypatch.setattr(media, "UPLOAD_FOLDER", str(tmp_path))
+    FakeCursor.queries = []
     response = add_item(good_item, [photo()])
     assert response.status_code == 201
     assert response.json()["seller_id"] == 1
-    assert len(list(tmp_path.iterdir())) == 1
+    assert len([sql for sql in FakeCursor.queries if "INSERT INTO media_files" in sql]) == 1
 
 
 def test_item_without_photo_returns_422():

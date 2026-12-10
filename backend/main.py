@@ -3,10 +3,8 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from auth import get_current_user
 from database import setup_database
-from media import UPLOAD_FOLDER
 import products
 import chat
 import reports
@@ -15,6 +13,7 @@ import cart
 import orders
 import recommendations
 import ai_writer
+import media
 
 load_dotenv()
 
@@ -35,8 +34,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=UPLOAD_FOLDER), name="uploads")
 
 
 @app.get("/health")
@@ -57,3 +54,4 @@ app.include_router(cart.router)
 app.include_router(orders.router)
 app.include_router(recommendations.router)
 app.include_router(ai_writer.router)
+app.include_router(media.router)

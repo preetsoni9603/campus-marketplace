@@ -16,10 +16,12 @@ export async function callApi(path, token, method = "GET", body = null) {
   }
 
   const response = await fetch(API_URL + path, options);
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    let message = data.detail || "Something went wrong";
+    let message = data.detail || (response.status === 413
+      ? "These files are too big to upload together. Try fewer photos or a smaller video."
+      : "Something went wrong");
     if (Array.isArray(message)) {
       message = "Please check the form and try again";
     }

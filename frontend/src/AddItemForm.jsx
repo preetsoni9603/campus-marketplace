@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { callApi } from "./api";
 import { CATEGORIES, CONDITIONS } from "./options";
+import { shrinkPhoto } from "./helpers";
 
 const MAX_PHOTOS = 10;
+const MAX_VIDEO_MB = Number(import.meta.env.VITE_MAX_VIDEO_MB || 50);
 
 function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
   const editing = Boolean(existing);
@@ -34,7 +36,7 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
     form.append("condition", condition);
     form.append("notes", notes);
     if (photos.length > 0) {
-      form.append("photo", photos[0].file);
+      form.append("photo", await shrinkPhoto(photos[0].file));
     }
     setWriting(true);
     try {
@@ -72,7 +74,9 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
 
   function chooseVideo(event) {
     const file = event.target.files[0];
-    if (file) {
+    if (file && file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setError(`Video must be ${MAX_VIDEO_MB} MB or smaller.`);
+    } else if (file) {
       setVideo({ file: file, preview: URL.createObjectURL(file) });
     }
     event.target.value = "";
@@ -114,7 +118,9 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
     form.append("price", price);
     form.append("condition", condition);
     form.append("stock_quantity", stock);
-    photos.forEach((p) => form.append("photos", p.file));
+    for (const p of photos) {
+      form.append("photos", await shrinkPhoto(p.file));
+    }
     if (video) {
       form.append("video", video.file);
     }
@@ -168,7 +174,7 @@ function AddItemForm({ getToken, onAdded, onCancel, existing, isBookstore }) {
       <section className="form-section">
         <div className="form-section-title">
           <h3>Video</h3>
-          <span>Optional · MP4, WEBM or MOV, up to 50 MB</span>
+          <span>Optional · MP4, WEBM or MOV, up to {MAX_VIDEO_MB} MB</span>
         </div>
         {video ? (
           <div className="video-preview">
