@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from database import get_connection
 from auth import get_current_user
 from products import CATEGORIES, CONDITIONS
-from media import PHOTO_TYPES, MAX_PHOTO_SIZE, UPLOAD_FOLDER
+from media import PHOTO_TYPES, MAX_PHOTO_SIZE, read_file
 
 router = APIRouter()
 
@@ -137,6 +137,7 @@ def ask_claude(prompt, photo_bytes, photo_type, system=SYSTEM_PROMPT, more_photo
         json={
             "model": os.getenv("AI_MODEL", "claude-haiku-5-5"),
             "max_tokens": 300,
+            "thinking": {"type": "disabled"},
             "system": system,
             "messages": [{"role": "user", "content": content}],
         },
@@ -244,12 +245,12 @@ EXTENSION_TYPES = {extension: kind for kind, extension in PHOTO_TYPES.items()}
 def read_photos(file_names):
     photos = []
     for file_name in file_names[:SUMMARY_PHOTOS]:
-        kind = EXTENSION_TYPES.get(os.path.splitext(file_name)[1].lower())
-        path = os.path.join(UPLOAD_FOLDER, file_name)
-        if kind is None or not os.path.exists(path) or os.path.getsize(path) > MAX_SUMMARY_PHOTO_SIZE:
+        if EXTENSION_TYPES.get(os.path.splitext(file_name)[1].lower()) is None:
             continue
-        with open(path, "rb") as f:
-            photos.append((f.read(), kind))
+        found = read_file(file_name)
+        if found is None or len(found[0]) > MAX_SUMMARY_PHOTO_SIZE:
+            continue
+        photos.append(found)
     return photos
 
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { callApi } from "./api";
 import { mediaUrl, formatPrice, sellerName } from "./helpers";
+import { MEETUP_SPOTS } from "./options";
 
 const TEST_CARDS = [
   { number: "4242 4242 4242 4242", result: "Approved (Visa)" },
@@ -24,6 +25,8 @@ function formatExpiry(text) {
 function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
   const [cart, setCart] = useState(null);
   const [pickupNote, setPickupNote] = useState("");
+  const [meetupSpot, setMeetupSpot] = useState("");
+  const [meetupTimes, setMeetupTimes] = useState("");
   const [error, setError] = useState("");
   const [placing, setPlacing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
@@ -74,6 +77,10 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
     try {
       const token = await getToken();
       const body = { pickup_note: pickupNote, payment_method: paymentMethod };
+      if (needsMeetup) {
+        body.meetup_spot = meetupSpot;
+        body.meetup_times = meetupTimes;
+      }
       if (paymentMethod === "card") {
         body.card = card;
       }
@@ -92,6 +99,7 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
   }
 
   const hasUnavailable = cart.items.some((item) => !item.available);
+  const needsMeetup = cart.items.some((item) => item.seller_type !== "bookstore");
 
   return (
     <div>
@@ -150,6 +158,39 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
               <span>Total</span>
               <strong>{formatPrice(cart.total)}</strong>
             </div>
+            {needsMeetup && (
+              <fieldset className="meetup-box">
+                <legend>Request a meetup</legend>
+                <p className="form-hint">For items from students. SLU Bookstore items are picked up at the bookstore.</p>
+                <div className="meetup-spots">
+                  {MEETUP_SPOTS.map((spot) => (
+                    <label key={spot} className={meetupSpot === spot ? "pay-option active" : "pay-option"}>
+                      <input
+                        type="radio"
+                        name="meetup"
+                        checked={meetupSpot === spot}
+                        onChange={() => setMeetupSpot(spot)}
+                        required
+                      />
+                      {spot}
+                    </label>
+                  ))}
+                </div>
+                <label className="note-label">
+                  Times that work for you
+                  <input
+                    type="text"
+                    className="meetup-times"
+                    value={meetupTimes}
+                    onChange={(e) => setMeetupTimes(e.target.value)}
+                    maxLength={200}
+                    placeholder="e.g. Mon or Wed after 3pm"
+                    required
+                  />
+                </label>
+              </fieldset>
+            )}
+
             <label className="note-label">
               Pickup note for the seller (optional)
               <textarea
@@ -157,7 +198,7 @@ function CartPage({ getToken, onOpen, onCartChange, onOrderPlaced }) {
                 onChange={(e) => setPickupNote(e.target.value)}
                 rows={3}
                 maxLength={500}
-                placeholder="e.g. I can meet at Pius Library after 3pm"
+                placeholder="e.g. I will be wearing a red SLU hoodie"
               />
             </label>
 

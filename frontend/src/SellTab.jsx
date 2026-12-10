@@ -196,6 +196,11 @@ function SellTab({ getToken, onOpen, isBookstore, editing, onDoneEditing }) {
                       </td>
                       <td data-label="Sold to">
                         {sale.sold_to}
+                        {sale.meetup_spot && (
+                          <span className="table-note">
+                            Meetup: {sale.meetup_spot}{sale.meetup_times ? ` · ${sale.meetup_times}` : ""}
+                          </span>
+                        )}
                         {sale.pickup_note && <span className="table-note">Note: {sale.pickup_note}</span>}
                       </td>
                       <td data-label="Qty">{sale.quantity}</td>

@@ -93,10 +93,9 @@ def test_summary_prompt_has_the_listing():
     assert "Seller's description: New tires." in prompt
 
 
-def test_read_photos_skips_missing_and_wrong_files(tmp_path, monkeypatch):
-    monkeypatch.setattr(ai_writer, "UPLOAD_FOLDER", str(tmp_path))
-    (tmp_path / "a.png").write_bytes(b"png")
-    (tmp_path / "b.mp4").write_bytes(b"video")
+def test_read_photos_skips_missing_and_wrong_files(monkeypatch):
+    files = {"a.png": (b"png", "image/png"), "b.mp4": (b"video", "video/mp4")}
+    monkeypatch.setattr(ai_writer, "read_file", lambda name: files.get(name))
     photos = ai_writer.read_photos(["a.png", "b.mp4", "missing.jpg"])
     assert photos == [(b"png", "image/png")]
 

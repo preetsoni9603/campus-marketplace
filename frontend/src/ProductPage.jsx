@@ -159,6 +159,12 @@ function ProductPage({ productId, getToken, onBack, onOpen, onReport, onEdit, on
           )}
         </div>
 
+        <div className="product-about">
+          <h3>Description</h3>
+          <p className="product-description">{product.description}</p>
+          <AiSummary productId={product.product_id} getToken={getToken} isMine={product.is_mine} />
+        </div>
+
         <div className="product-details">
           <h1>{product.name}</h1>
           <p className="product-price">{formatPrice(product.price)}</p>
@@ -272,11 +278,6 @@ function ProductPage({ productId, getToken, onBack, onOpen, onReport, onEdit, on
               )}
             </div>
           )}
-
-          <h3>Description</h3>
-          <p className="product-description">{product.description}</p>
-
-          <AiSummary productId={product.product_id} getToken={getToken} isMine={product.is_mine} />
 
           <div className="seller-card">
             <span className={product.seller_type === "bookstore" ? "avatar avatar-bookstore" : "avatar"}>

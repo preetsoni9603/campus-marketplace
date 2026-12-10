@@ -573,8 +573,34 @@ button:focus-visible {
 .product-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 28px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "gallery details"
+    "about details";
+  column-gap: 28px;
+  row-gap: 20px;
   align-items: start;
+}
+
+.gallery {
+  grid-area: gallery;
+}
+
+.product-details {
+  grid-area: details;
+}
+
+.product-about {
+  grid-area: about;
+  padding: 24px;
+  border-radius: 16px;
+  background-color: white;
+  border: 1px solid #e1e4f5;
+}
+
+.product-about h3 {
+  font-size: 18px;
+  margin: 0 0 6px;
 }
 
 .gallery-main {
@@ -1441,6 +1467,15 @@ button:disabled {
 
   .product-page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      "gallery"
+      "details"
+      "about";
+  }
+
+  .product-about {
+    padding: 18px;
   }
 
   .filter-row select {
@@ -1809,6 +1844,47 @@ button:disabled {
   margin-bottom: 16px;
 }
 
+.meetup-box {
+  border: none;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.meetup-box legend {
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.meetup-box .form-hint {
+  margin: 0 0 8px;
+}
+
+.meetup-spots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.meetup-spots .pay-option {
+  margin-bottom: 0;
+}
+
+.meetup-times {
+  padding: 10px 12px;
+  border: 2px solid #d8dcf3;
+  border-radius: 10px;
+  font-family: var(--body-font);
+  font-size: 15px;
+}
+
+.order-meetup {
+  font-size: 15px;
+  color: var(--indigo);
+  margin: 4px 0;
+}
+
 .note-label {
   display: flex;
   flex-direction: column;
@@ -2133,19 +2209,6 @@ button:disabled {
   background-color: var(--indigo);
   color: var(--yellow);
   font-size: 20px;
-}
-
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 20px;
-  padding: 20px 6vw;
-  border-top: 1px solid #e1e4f5;
-  background-color: white;
-  font-size: 14px;
-  color: #6a70a0;
 }
 
 .search-panel {
@@ -2526,11 +2589,6 @@ button:disabled {
 
   .sold-form-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .site-footer {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 

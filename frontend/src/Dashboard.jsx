@@ -172,11 +172,6 @@ function Dashboard({ email, accountType, onLogout, getToken }) {
           />
         )}
       </main>
-
-      <footer className="site-footer">
-        <span>SLU Marketplace · Buy and sell with the Saint Louis University community</span>
-        <button className="inline-link" onClick={() => changeTab("report")}>Report an issue</button>
-      </footer>
     </div>
   );
 }

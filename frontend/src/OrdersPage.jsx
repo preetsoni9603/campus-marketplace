@@ -79,6 +79,12 @@ function OrdersPage({ getToken, onOpen, justPlaced }) {
                 ? `Paid with ${order.card_brand} ending ${order.card_last4} · Ref ${order.reference}`
                 : "Pay the seller at pickup"}
             </p>
+            {order.meetup_spot && (
+              <p className="order-meetup">
+                Meetup requested: <strong>{order.meetup_spot}</strong>
+                {order.meetup_times && <> · {order.meetup_times}</>}
+              </p>
+            )}
             {order.pickup_note && <p className="order-note">Your note: {order.pickup_note}</p>}
           </div>
         ))}

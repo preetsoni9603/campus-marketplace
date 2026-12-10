@@ -41,3 +41,11 @@ def test_change_to_zero_quantity_returns_422():
 
 def test_very_long_pickup_note_returns_422():
     assert logged_in("POST", "/checkout", {"pickup_note": "a" * 501}).status_code == 422
+
+
+def test_unknown_meetup_spot_returns_422():
+    assert logged_in("POST", "/checkout", {"meetup_spot": "My dorm room"}).status_code == 422
+
+
+def test_very_long_meetup_times_returns_422():
+    assert logged_in("POST", "/checkout", {"meetup_times": "a" * 201}).status_code == 422

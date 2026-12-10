@@ -1,7 +1,6 @@
-import os
 import sys
 from database import get_connection, setup_database
-from media import UPLOAD_FOLDER, save_file, delete_files
+from media import save_file, delete_files
 from demo_data import ITEMS, BOOKSTORE_ITEMS, SELLERS, CONDITIONS, make_photo
 
 DEMO_EMAIL = "demo.%@slu.edu"
@@ -28,7 +27,7 @@ def remove_demo_data(cur):
         (DEMO_EMAIL,),
     )
     cur.execute("DELETE FROM users WHERE email LIKE %s", (DEMO_EMAIL,))
-    return files
+    delete_files(cur, files)
 
 
 def add_user(cur, name, account_type):
@@ -54,7 +53,7 @@ def add_listing(cur, seller_id, name, description, category, price, condition, s
         (seller_id, name, description, category, price, condition, stock),
     )
     product_id = cur.fetchone()["product_id"]
-    file_name = save_file(make_photo(category), ".png")
+    file_name = save_file(cur, make_photo(category), ".png")
     cur.execute(
         "INSERT INTO product_media (product_id, file_name, media_type, position) VALUES (%s, %s, 'photo', 0)",
         (product_id, file_name),
@@ -67,11 +66,10 @@ def main():
     conn = get_connection()
     cur = conn.cursor()
 
-    old_files = remove_demo_data(cur)
+    remove_demo_data(cur)
 
     if "--remove" in sys.argv:
         conn.commit()
-        delete_files(old_files)
         print("Removed all demo users and their listings.")
         return
 
@@ -99,9 +97,7 @@ def main():
     conn.commit()
     cur.close()
     conn.close()
-    delete_files(old_files)
     print(f"Added {len(product_ids)} demo listings from {len(sellers)} students and the SLU Bookstore.")
-    print(f"Photos saved in {UPLOAD_FOLDER}")
     print("Run 'python seed_demo.py --remove' to delete them.")
 
 

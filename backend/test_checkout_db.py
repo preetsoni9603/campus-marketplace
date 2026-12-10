@@ -290,3 +290,37 @@ def test_declined_card_does_not_change_stock_or_cart():
     assert stock_of(client, product_id) == 2
     assert len(client.get("/cart", headers=buyer).json()["items"]) == 1
     assert client.get("/orders", headers=buyer).json() == []
+
+
+def test_meetup_spot_and_times_are_saved_for_buyer_and_seller():
+    client = TestClient(app)
+    product_id = post_item(client, "seller@slu.edu", 2)
+
+    client.post("/cart", headers=as_user("buyer@slu.edu"), json={"product_id": product_id})
+    response = client.post(
+        "/checkout",
+        headers=as_user("buyer@slu.edu"),
+        json={"meetup_spot": "Busch Student Center", "meetup_times": "Mon or Wed after 3pm"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["meetup_spot"] == "Busch Student Center"
+    order = client.get("/orders", headers=as_user("buyer@slu.edu")).json()[0]
+    assert order["meetup_spot"] == "Busch Student Center"
+    assert order["meetup_times"] == "Mon or Wed after 3pm"
+    sale = client.get("/sales", headers=as_user("seller@slu.edu")).json()[0]
+    assert sale["meetup_spot"] == "Busch Student Center"
+    assert sale["meetup_times"] == "Mon or Wed after 3pm"
+
+
+def test_uploaded_photo_is_stored_in_database_and_served():
+    client = TestClient(app)
+    product_id = post_item(client, "seller@slu.edu", 1)
+    file_name = client.get(f"/products/{product_id}", headers=as_user("buyer@slu.edu")).json()["photos"][0]
+
+    response = client.get(f"/uploads/{file_name}")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content == b"\x89PNG0000"
+    assert client.get("/uploads/missing.png").status_code == 404

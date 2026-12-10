@@ -8,6 +8,8 @@ from payments import CardDetails, charge_test_card
 router = APIRouter()
 
 MAX_PICKUP_NOTE = 500
+MAX_MEETUP_TIMES = 200
+MEETUP_SPOTS = ["Pius Library main gate", "Busch Student Center", "Wool Center"]
 
 
 class CartAdd(BaseModel):
@@ -21,6 +23,8 @@ class CartChange(BaseModel):
 
 class CheckoutRequest(BaseModel):
     pickup_note: str = ""
+    meetup_spot: str = ""
+    meetup_times: str = ""
     payment_method: str = "cash"
     card: CardDetails | None = None
 
@@ -161,6 +165,12 @@ def checkout(request: CheckoutRequest, user=Depends(get_current_user)):
     pickup_note = request.pickup_note.strip()
     if len(pickup_note) > MAX_PICKUP_NOTE:
         raise HTTPException(status_code=422, detail=f"Pickup note must be {MAX_PICKUP_NOTE} characters or less")
+    meetup_spot = request.meetup_spot.strip()
+    meetup_times = request.meetup_times.strip()
+    if meetup_spot and meetup_spot not in MEETUP_SPOTS:
+        raise HTTPException(status_code=422, detail="Please pick one of the meetup spots")
+    if len(meetup_times) > MAX_MEETUP_TIMES:
+        raise HTTPException(status_code=422, detail=f"Meetup times must be {MAX_MEETUP_TIMES} characters or less")
     if request.payment_method not in ("cash", "card"):
         raise HTTPException(status_code=422, detail="Payment method must be cash or card")
     if request.payment_method == "card" and request.card is None:
@@ -220,11 +230,11 @@ def checkout(request: CheckoutRequest, user=Depends(get_current_user)):
 
         cur.execute(
             """
-            INSERT INTO orders (buyer_id, total_amount, pickup_note, payment_method, status)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING order_id, total_amount, pickup_note, payment_method, status, created_at
+            INSERT INTO orders (buyer_id, total_amount, pickup_note, meetup_spot, meetup_times, payment_method, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING order_id, total_amount, pickup_note, meetup_spot, meetup_times, payment_method, status, created_at
             """,
-            (user["user_id"], total, pickup_note, request.payment_method,
+            (user["user_id"], total, pickup_note, meetup_spot, meetup_times, request.payment_method,
              "Paid" if payment else "Pay at pickup"),
         )
         order = cur.fetchone()

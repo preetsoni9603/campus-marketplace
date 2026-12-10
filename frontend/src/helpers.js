@@ -47,3 +47,37 @@ export function sellerName(item) {
   }
   return nameFromEmail(item.seller_email);
 }
+
+const MAX_PHOTO_SIDE = 1400;
+
+export function shrinkPhoto(file) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(image.width, image.height));
+      if (scale === 1 && file.size < 400 * 1024) {
+        resolve(file);
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+          resolve(blob ? new File([blob], name, { type: "image/jpeg" }) : file);
+        },
+        "image/jpeg",
+        0.82
+      );
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    image.src = url;
+  });
+}
