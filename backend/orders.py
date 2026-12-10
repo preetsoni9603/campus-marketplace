@@ -57,7 +57,7 @@ def list_my_sales(user=Depends(get_current_user)):
         SELECT 'online' AS sale_type, 'o' || order_items.order_item_id AS sale_key,
             order_items.product_id, order_items.product_name, order_items.quantity, order_items.unit_price,
             orders.created_at AS sold_at, users.email AS sold_to, orders.order_id,
-            orders.pickup_note, orders.payment_method, {ITEM_PHOTO}
+            orders.pickup_note, orders.meetup_spot, orders.meetup_times, orders.payment_method, {ITEM_PHOTO}
         FROM order_items
         JOIN orders ON orders.order_id = order_items.order_id
         JOIN users ON users.user_id = orders.buyer_id
@@ -68,7 +68,7 @@ def list_my_sales(user=Depends(get_current_user)):
         SELECT 'in_person' AS sale_type, 'r' || sale_records.sale_record_id AS sale_key,
             sale_records.product_id, products.name, sale_records.quantity, sale_records.unit_price,
             sale_records.created_at, sale_records.sold_to, NULL,
-            '', 'in_person',
+            '', '', '', 'in_person',
             (SELECT file_name FROM product_media
              WHERE product_media.product_id = sale_records.product_id AND media_type = 'photo'
              ORDER BY position LIMIT 1)
