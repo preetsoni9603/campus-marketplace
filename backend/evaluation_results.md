@@ -1,6 +1,6 @@
 # SLU Marketplace evaluation results
 
-Run on 2026-12-08 18:46 with `python evaluate.py`.
+Run on 2026-12-10 06:04 with `python evaluate.py`.
 
 ## 1. Search quality (Precision@5)
 
@@ -46,24 +46,26 @@ For each topic, a new user views one item twice and saves a second item from tha
 
 ## 3. Speed
 
-3144 listings and 20 users with view history. Times include the API and the database, measured in-process.
+3144 listings and 20 users with view history. Times include the API and the database, measured in-process. Each search query runs once to warm up, then 20 times.
 
 | Request | Calls | Median (ms) | 95th percentile (ms) | Slowest (ms) |
 |---|---|---|---|---|
-| Search (`GET /products?q=...`) | 60 | 28.4 | 44.6 | 46.2 |
-| Browse all (`GET /products`) | 20 | 157.9 | 215.2 | 215.2 |
-| Recommended for you (`GET /recommendations`) | 20 | 118.7 | 147.6 | 147.6 |
-| Similar items (`GET /products/{id}/similar`) | 20 | 99.5 | 157.4 | 157.4 |
+| Search (`GET /products?q=...`) | 240 | 60.2 | 77.0 | 109.2 |
+| Browse all (`GET /products`) | 20 | 151.3 | 210.9 | 210.9 |
+| Recommended for you (`GET /recommendations`) | 20 | 148.9 | 196.1 | 196.1 |
+| Similar items (`GET /products/{id}/similar`) | 20 | 119.7 | 132.2 | 132.2 |
 
 ## 4. Overselling
 
-An item with 5 in stock. 25 buyers each have 1 in their cart and press checkout at the same moment.
+An item with 5 in stock. 20 buyers each have 1 in their cart and press checkout at the same moment.
 
 | Round | Orders placed | Turned away (409) | Stock left | Units sold | Status |
 |---|---|---|---|---|---|
-| 1 | 5 | 20 | 0 | 5 | sold |
-| 2 | 5 | 20 | 0 | 5 | sold |
-| 3 | 5 | 20 | 0 | 5 | sold |
+| 1 | 5 | 15 | 0 | 5 | sold |
+| 2 | 5 | 15 | 0 | 5 | sold |
+| 3 | 5 | 15 | 0 | 5 | sold |
+| 4 | 5 | 15 | 0 | 5 | sold |
+| 5 | 5 | 15 | 0 | 5 | sold |
 
 Result: stock never went below 0 and exactly 5 units were sold every round.
 

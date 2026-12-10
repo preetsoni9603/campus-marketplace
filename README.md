@@ -57,7 +57,7 @@ campus-marketplace/
 │   ├── products.py        listings, search, edit, delete, mark as sold
 │   ├── recommendations.py recommended for you and similar items
 │   ├── ai_writer.py       AI product descriptions with Claude, checks and fallback
-│   ├── media.py           photo and video uploads
+│   ├── media.py           photo and video uploads (stored in the database)
 │   ├── saved.py           saved items
 │   ├── cart.py            cart and checkout
 │   ├── payments.py        test payment gateway
@@ -97,9 +97,10 @@ campus-marketplace/
 | users | Auth0 id, email, account type (student or bookstore) |
 | products | listing details, quantity in stock, status (active, sold, removed) |
 | product_media | photo and video file names for each listing |
+| media_files | the photo and video files themselves |
 | saved_items | items a user saved |
 | cart_items | each buyer's cart |
-| orders, order_items | checkouts and the items in them |
+| orders, order_items | checkouts, the items in them, and the meetup spot and times |
 | payments | test card payments (brand, last 4 digits and reference only) |
 | sale_records | sales a seller marked by hand (sold to, quantity, price) |
 | conversations, messages | chats about a listing, with read tracking |
@@ -190,6 +191,19 @@ Fill in `frontend/.env` with your Auth0 domain, SPA client id, the API identifie
 
 On Windows you can also double-click `start-backend.bat` and `start-frontend.bat` after the first setup.
 
+## Deploy on Vercel
+
+The app runs as two Vercel projects from this one repository, with a free Neon Postgres database.
+
+1. **Backend project.** On vercel.com, click **Add New → Project**, import this repository, and set **Root Directory** to `backend`. Vercel finds the FastAPI `app` in `main.py` on its own.
+2. **Database.** In the backend project, open **Storage → Create Database → Neon** and connect it. This adds `DATABASE_URL` for you. The tables are created on the first request.
+3. **Backend settings.** Under **Settings → Environment Variables**, add the same values as `backend/.env`, plus `MAX_VIDEO_MB=2`. Set `FRONTEND_URL` to the frontend address from step 4, then redeploy.
+4. **Frontend project.** Import the same repository again with **Root Directory** set to `frontend`. Add `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID`, `VITE_AUTH0_AUDIENCE`, `VITE_API_URL` (the backend address) and `VITE_MAX_VIDEO_MB=2`.
+5. **Auth0.** In your Auth0 application, add the frontend address to **Allowed Callback URLs**, **Allowed Logout URLs** and **Allowed Web Origins**.
+6. **Demo data (optional).** Run `python seed_demo.py` on your computer with `DATABASE_URL` set to the Neon address.
+
+Photos and videos are saved in the `media_files` table instead of a folder, because Vercel does not keep files written by the server. The browser shrinks photos before uploading, because Vercel accepts at most 4.5 MB per request.
+
 ## Test payment gateway
 
 Checkout has a card form that works like a real payment page but never charges money. It only accepts these test cards:
@@ -265,9 +279,9 @@ It writes [`backend/evaluation_results.md`](backend/evaluation_results.md). Late
 | Search Precision@5 (12 queries) | 0.93 |
 | Recommended for you Precision@5 (14 topics) | 1.00, compared with 0.06 for popular items only |
 | Similar items Precision@4 | 0.95 |
-| Search speed with 3,144 listings | 28 ms median, 45 ms 95th percentile |
-| Recommendations speed | 119 ms median |
-| Overselling: 25 buyers, 5 in stock, 3 rounds | exactly 5 sold each round, stock never below 0 |
+| Search speed with 3,144 listings (20 runs per query) | 60 ms median, 77 ms 95th percentile |
+| Recommendations speed | 149 ms median |
+| Overselling: 20 buyers, 5 in stock, 5 rounds | exactly 5 sold each round, 15 turned away, stock never below 0 |
 
 The test listings are generated, so each topic uses clear words. Scores on real listings would be lower.
 

@@ -38,7 +38,7 @@ SEARCH_QUERIES = {
 QUALITY_LISTINGS = 144
 SPEED_LISTINGS = 3000
 SPEED_USERS = 20
-BUYERS = 25
+BUYERS = 20
 STOCK = 5
 
 bearer = HTTPBearer(auto_error=False)
@@ -162,8 +162,10 @@ def check_speed(client):
             client.get(f"/products/{product_id}", headers=as_user(f"speed{number}@slu.edu"))
 
     total = len(all_ids) + QUALITY_LISTINGS
+    for query in SEARCH_QUERIES:
+        timed(client, f"/products?q={query}", "speed0@slu.edu")
     search_times = [timed(client, f"/products?q={query}", "speed0@slu.edu")
-                    for _ in range(5) for query in SEARCH_QUERIES]
+                    for _ in range(20) for query in SEARCH_QUERIES]
     browse_times = [timed(client, "/products", "speed0@slu.edu") for _ in range(20)]
     rec_times = [timed(client, "/recommendations", f"speed{n}@slu.edu") for n in range(SPEED_USERS)]
     similar_times = [timed(client, f"/products/{pid}/similar", "speed1@slu.edu") for pid in picker.sample(all_ids, 20)]
@@ -175,7 +177,7 @@ def check_speed(client):
     ]
 
 
-def check_overselling(rounds=3):
+def check_overselling(rounds=5):
     rows = []
     for round_number in range(1, rounds + 1):
         client = TestClient(app)
@@ -259,7 +261,7 @@ def main():
         "",
         "## 3. Speed",
         "",
-        f"{total} listings and {SPEED_USERS} users with view history. Times include the API and the database, measured in-process.",
+        f"{total} listings and {SPEED_USERS} users with view history. Times include the API and the database, measured in-process. Each search query runs once to warm up, then 20 times.",
         "",
         "| Request | Calls | Median (ms) | 95th percentile (ms) | Slowest (ms) |",
         "|---|---|---|---|---|",
