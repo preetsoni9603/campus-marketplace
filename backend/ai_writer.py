@@ -48,12 +48,6 @@ CONTACT_PATTERN = re.compile(
     r"|\$\s?\d+"
 )
 
-CONDITION_WORDS = {
-    "New": "new",
-    "Fair": "fair",
-    "Needs repair": "repair",
-}
-
 
 def hourly_limit():
     return int(os.getenv("AI_HOURLY_LIMIT", "10"))

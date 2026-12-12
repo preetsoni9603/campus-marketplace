@@ -5,7 +5,7 @@ import Landing from "./Landing";
 import Dashboard from "./Dashboard";
 
 function App() {
-  const { isLoading, isAuthenticated, user, error: authError, loginWithRedirect, logout, getAccessTokenSilently } = useAuth0();
+  const { isLoading, isAuthenticated, error: authError, loginWithRedirect, logout, getAccessTokenSilently } = useAuth0();
 
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");

@@ -71,6 +71,7 @@ campus-marketplace/
 │   ├── evaluate_ai.py     checks AI descriptions for length, honesty and contact details
 │   ├── evaluation_results.md
 │   ├── test_*.py          automated tests
+│   ├── passenger_wsgi.py  runs the API on cPanel hosting (e.g. GoDaddy) instead of Vercel
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
@@ -85,7 +86,8 @@ campus-marketplace/
 │   │   ├── MessagesPage.jsx
 │   │   └── ...
 │   ├── package.json
-│   └── .env.example
+│   ├── .env.example
+│   └── .env.production    backend address used by production builds
 ├── start-backend.bat      runs the backend on Windows
 └── start-frontend.bat     runs the frontend on Windows
 ```
@@ -335,4 +337,4 @@ set TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/marketplace_
 pytest
 ```
 
-These cover checkout, two buyers racing for the last item (only one wins, stock never goes below 0), marking items sold, the test payment gateway, the messages inbox, the bookstore filter and recommendations.
+These cover search with filters and ranking, invalid listings, checkout, meetup requests, two buyers racing for the last item (only one wins, stock never goes below 0), photos stored in the database, marking items sold, the test payment gateway, the messages inbox, the bookstore filter, recommendations and AI overviews.

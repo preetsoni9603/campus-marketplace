@@ -18,7 +18,6 @@ import media
 load_dotenv()
 
 
-
 @asynccontextmanager
 async def lifespan(app):
     setup_database()
@@ -33,7 +32,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 
 @app.get("/health")
