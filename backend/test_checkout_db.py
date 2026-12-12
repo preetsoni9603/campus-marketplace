@@ -158,7 +158,6 @@ def test_bookstore_account(monkeypatch):
     assert len(shop) == 1 and shop[0]["seller_type"] == "bookstore"
 
 
-
 def test_mark_as_sold_hides_listing_from_buyers():
     client = TestClient(app)
     seller = as_user("seller@slu.edu")

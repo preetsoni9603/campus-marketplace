@@ -101,4 +101,3 @@ def test_seller_views_are_not_counted():
     result = client.get("/recommendations", headers=as_user("new@slu.edu")).json()
     assert all(item["reason"] == "Popular on SLU Marketplace" for item in result)
     assert result[0]["product_id"] == items["bike"]
-

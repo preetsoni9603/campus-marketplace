@@ -54,6 +54,7 @@ def test_slu_email_check():
     assert not is_slu_email("student@slu.edu.fake.com")
     assert not is_slu_email(None)
 
+
 def test_allowed_email_list(monkeypatch):
     monkeypatch.setattr(auth, "ALLOWED_EMAILS", ["guest@gmail.com"])
     assert is_allowed_email("student@slu.edu")

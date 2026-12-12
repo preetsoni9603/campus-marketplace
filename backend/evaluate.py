@@ -281,8 +281,11 @@ def main():
     ]
     lines += [f"| {r} | {ok} | {no} | {left} | {sold} | {status} |" for r, ok, no, left, sold, status in race_rows]
     never_oversold = all(ok == STOCK and left == 0 and sold == STOCK for _, ok, _, left, sold, _ in race_rows)
-    lines += ["", "Result: " + ("stock never went below 0 and exactly 5 units were sold every round." if never_oversold
-                                 else "**overselling found, check the checkout code.**"), ""]
+    if never_oversold:
+        result = f"stock never went below 0 and exactly {STOCK} units were sold every round."
+    else:
+        result = "**overselling found, check the checkout code.**"
+    lines += ["", "Result: " + result, ""]
 
     lines += [
         "## Notes",
