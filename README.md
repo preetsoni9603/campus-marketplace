@@ -3,6 +3,72 @@
 A marketplace where Saint Louis University students and staff buy and sell used items, and the SLU Bookstore sells official products.
 Built for **CSCI 5360 Web Technologies**, project **R3: Marketplace with Search and Recommendations**.
 
+## For graders
+
+**Live app:** https://slu-marketplace.vercel.app (sign-in is limited to `@slu.edu` accounts). The commit to grade is listed in the technical report.
+
+You need Python 3.10 or newer and PostgreSQL. The tests and the evaluation do not need Auth0, a `.env` file or the frontend.
+
+### 1. Install the backend
+
+```
+cd backend
+python -m venv venv
+venv\Scripts\activate          (Mac/Linux: source venv/bin/activate)
+pip install -r requirements.txt
+```
+
+### 2. Run the automated tests (about 10 seconds)
+
+The database tests need a separate, empty database, because they delete its data.
+
+```
+psql -U postgres -c "CREATE DATABASE marketplace_test;"
+set TEST_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/marketplace_test
+pytest
+```
+
+On Mac/Linux use `export` instead of `set`.
+
+**Expected:** `113 passed`. Without `TEST_DATABASE_URL` you will see `80 passed, 33 skipped`, because the database tests are skipped.
+
+The tests check, among other things:
+- search returns only items matching the words, type and price, with title matches first
+- a listing with a negative price is rejected with 422 and not saved
+- another user editing a listing gets 403 and the listing is unchanged
+- checkout lowers stock once and saves the order
+- two buyers racing for the last item give one 201 and one 409, and stock ends at 0
+- the item page still works when the Claude API fails
+
+### 3. Reproduce the report's evaluation (about 45 seconds)
+
+```
+psql -U postgres -c "CREATE DATABASE marketplace_eval;"
+set EVAL_DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/marketplace_eval
+python evaluate.py
+```
+
+This rewrites `backend/evaluation_results.md`. **Expected:**
+
+| Measure | Expected result |
+|---|---|
+| Search Precision@5, 12 queries | average **0.93** |
+| Recommended for you vs. popular only, 14 topics | **1.00** vs. **0.06** |
+| Similar items Precision@4 | **0.95** |
+| 20 buyers check out 5 units at once, 5 rounds | every round: 5 orders, 15 turned away (409), 0 stock left |
+| Search median time, 3,144 listings | under 200 ms (about 60 to 90 ms; times vary by machine) |
+
+### 4. What you should see in the app
+
+Follow [Setup](#setup) to run the app locally, then run `python seed_demo.py` in `backend` to add demo listings.
+
+1. Log in with an `@slu.edu` account. The **Buy** tab shows listings and a **Recommended for you** row.
+2. Search `calculator`. Calculators appear first; the filters narrow the results.
+3. Open an item. You see photos, how many are left, the description, and **Similar items**. With `ANTHROPIC_API_KEY` set, an **AI overview** appears under the description.
+4. Go to **Sell → + Add item** and post a listing. It appears under your items and on the Buy page for other users.
+5. Add a student's item to the cart. Checkout asks for a **meetup spot and times**. After **Place order**, the order appears under **Orders**, the stock drops, and the seller sees the sale under **Sell**.
+6. With two accounts, put the last unit of an item in both carts and check out with one, then the other. The second checkout shows a "sold out" message and no order is created.
+
 ## Features
 
 **For buyers**
